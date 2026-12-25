@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Z &amp; F 专属 3D 圣诞雪景球 · 360° 旋转查看，倒转手机下雪 ❄️" />
+  <meta name="theme-color" content="#070d1d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='50'>❄️</text></svg>" />
+  <title>Z &amp; F · 圣诞雪景球</title>
+  <style>
+    :root {
+      --bg-top: #070d1d;
+      --bg-mid: #0e1a36;
+      --bg-bot: #162444;
+      --gold: #f5d388;
+      --gold-soft: rgba(245, 211, 136, 0.72);
+      --glass-bg: rgba(16, 26, 48, 0.56);
+      --glass-border: rgba(255, 240, 210, 0.18);
+      --active-bg: linear-gradient(135deg, rgba(226, 72, 72, 0.88), rgba(188, 38, 48, 0.92));
+      --text-main: #fff9f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, var(--bg-bot) 0%, var(--bg-mid) 45%, var(--bg-top) 100%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      touch-action: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* 顶部极简圣诞浪漫标题 */
+    .header {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      left: 0;
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+      text-align: center;
+      padding: 0 16px;
+    }
+
+    .title-zf {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(22px, 5vw, 30px);
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      background: linear-gradient(180deg, #fff5dc 0%, #f2c970 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 2px 18px rgba(245, 200, 110, 0.25);
+      margin: 0;
+    }
+
+    .subtitle {
+      margin-top: 4px;
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      color: var(--gold-soft);
+      text-transform: uppercase;
+    }
+
+    /* 轻提示气泡 */
+    .toast {
+      position: fixed;
+      top: calc(78px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(15, 25, 48, 0.78);
+      border: 1px solid rgba(245, 211, 136, 0.32);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #fff6e4;
+      font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      z-index: 20;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 底部毛玻璃交互控制栏 */
+    .controls-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 15;
+      padding: 0 12px;
+      pointer-events: none;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+      pointer-events: auto;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: rgba(255, 245, 230, 0.76);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--active-bg);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(210, 52, 56, 0.42);
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: auto;
+      max-width: 720px;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-main);
+      font-size: 12.5px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .pill-btn[aria-pressed="true"] {
+      background: rgba(245, 211, 136, 0.22);
+      border-color: rgba(245, 211, 136, 0.62);
+      color: #ffe8b3;
+    }
+
+    .hint-line {
+      font-size: 11px;
+      color: rgba(255, 244, 224, 0.52);
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    @media (max-width: 540px) {
+      .controls-wrap {
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        gap: 8px;
+        padding: 0 10px;
+      }
+      .seg-btn {
+        font-size: 12.5px;
+        padding: 7px 16px;
+      }
+      .action-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+        max-width: 360px;
+      }
+      .pill-btn {
+        justify-content: center;
+        font-size: 11.5px;
+        padding: 7px 6px;
+        white-space: nowrap;
+      }
+      .hint-line {
+        font-size: 10.5px;
+      }
+    }
+
+    /* 加载遮罩 */
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at 50% 42%, #132244 0%, #070d1d 100%);
+      z-index: 30;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+
+    #loading.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-orb {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 2px solid rgba(245, 211, 136, 0.22);
+      border-top-color: #f5d388;
+      animation: spin 1s linear infinite;
+    }
+
+    .loader-text {
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      color: #f7e4bc;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="loader-orb"></div>
+    <div class="loader-text" id="loading-text">正在装入 Z &amp; F 圣诞雪景球...</div>
+  </div>
+
+  <header class="header">
+    <h1 class="title-zf">Z &amp; F</h1>
+    <div class="subtitle">Merry Christmas · 2026</div>
+  </header>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div id="canvas-wrap"></div>
+
+  <nav class="controls-wrap" aria-label="雪景球交互控制">
+    <div class="mode-switch" role="group" aria-label="场景切换">
+      <button class="seg-btn" id="btn-mode-a" type="button" aria-pressed="true">💕 贴贴</button>
+      <button class="seg-btn" id="btn-mode-b" type="button" aria-pressed="false">🎁 礼物</button>
+    </div>
+
+    <div class="action-bar">
+      <button class="pill-btn" id="btn-shake" type="button" title="摇晃雪景球让雪花漫天飞舞">❄️ 摇一摇下雪</button>
+      <button class="pill-btn" id="btn-flip" type="button" aria-pressed="false" title="倒转雪球让雪花向球顶汇聚，再翻正即可飘雪">🔄 倒置雪球</button>
+      <button class="pill-btn" id="btn-gravity" type="button" aria-pressed="false" title="开启手机重力感应，倒转手机自动聚雪/翻正下雪">📱 手机重力</button>
+      <button class="pill-btn" id="btn-snow-toggle" type="button" aria-pressed="true" title="开启或关闭雪花">✨ 飘雪: 开</button>
+      <button class="pill-btn" id="btn-flock" type="button" aria-pressed="true" title="一键实时对比植绒质感与无植绒磨砂质感">🧸 植绒: 开</button>
+      <button class="pill-btn" id="btn-glass" type="button" aria-pressed="true" title="显示或隐藏透明水晶球罩">🔮 玻璃罩</button>
+    </div>
+
+    <div class="hint-line">单指拖动 360° 旋转 · 双指缩放 · 开启手机重力可倒转下雪</div>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+    // =========================================================================
+    // 1. 场景、渲染器与高级圣诞夜柔光环境
+    // =========================================================================
+    const container = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.02, 20);
+    function getIdealCameraDistance() {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      // 手机竖屏与电脑宽屏自动适配，确保完整展示胡桃木底座与水晶球顶，不撞顶部标题与底部按钮！
+      return aspect < 0.62 ? 1.16 : (aspect < 0.80 ? 1.06 : (aspect < 1.1 ? 0.94 : 0.88));
+    }
+    camera.position.set(0.0, 0.255, getIdealCameraDistance());
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+    container.appendChild(renderer.domElement);
+
+    // 轻量程序化圣诞棚拍柔光环境贴图（无需外链 HDR，让玻璃球与暖金环璀璨高级！）
+    function createWarmStudioEnv(renderer) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x0f1a33);
+
+      const addPanel = (pos, scale, colorHex, intensity) => {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 16, 12),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(colorHex).multiplyScalar(intensity) })
+        );
+        m.position.set(...pos);
+        m.scale.set(...scale);
+        envScene.add(m);
+      };
+      addPanel([-3.5, 4.2, 4.0], [1.8, 1.8, 1.8], 0xfff0d8, 2.8);
+      addPanel([4.0, 2.2, 3.0], [1.6, 1.6, 1.6], 0xd0e2ff, 1.6);
+      addPanel([0.6, 3.8, -4.5], [1.5, 1.5, 1.5], 0xffdfa8, 2.2);
+      // 柔和的雪地/草坪暖灰底面反光，避免白兔帽檐底面与耳后脖颈凹窝反射出过暗的死蓝阴影
+      addPanel([0.0, -3.2, 0.0], [4.5, 1.2, 4.5], 0x6c7c96, 1.45);
+
+      const envRT = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      return envRT.texture;
+    }
+    scene.environment = createWarmStudioEnv(renderer);
+
+    // 灯光布局（温暖主光 + 微冷夜色补光 + 绒毛轮廓背光 + 柔和雪地底面漫反射补光）
+    scene.add(new THREE.HemisphereLight(0xe4eeff, 0x6f7a8e, 0.92));
+
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.15);
+    keyLight.position.set(-1.1, 1.5, 1.6);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xc8deff, 0.95);
+    fillLight.position.set(1.5, 0.9, 1.2);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffe6bd, 1.35);
+    rimLight.position.set(0.4, 1.3, -1.6);
+    scene.add(rimLight);
+
+    // 球内圣诞树温暖呼吸点光源
+    const treeGlowMain = new THREE.PointLight(0xffb94d, 0.55, 0.65, 1.8);
+    treeGlowMain.position.set(0.0, 0.24, -0.02);
+    scene.add(treeGlowMain);
+
+    const treeGlowStar = new THREE.PointLight(0xffcf63, 0.38, 0.55, 1.8);
+    treeGlowStar.position.set(0.0, 0.34, -0.04);
+    scene.add(treeGlowStar);
+
+    // 底座专属柔和暖光，让深胡桃木底座的温润棕红木纹清晰透亮
+    const baseWarmLight = new THREE.PointLight(0xffd2a0, 0.42, 0.55, 1.6);
+    baseWarmLight.position.set(-0.08, 0.045, 0.34);
+    scene.add(baseWarmLight);
+
+    // 控制器
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0.0, 0.195, 0.0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 0.34;
+    controls.maxDistance = 1.45;
+    controls.minPolarAngle = 0.22;
+    controls.maxPolarAngle = Math.PI * 0.54;
+    controls.autoRotate = false;
+    controls.update();
+
+    // =========================================================================
+    // 2. 背景浪漫微闪星尘（营造圣诞夜氛围）
+    // =========================================================================
+    function makeSoftCircleTexture(innerColor, outerColor) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0.0, innerColor);
+      g.addColorStop(0.45, outerColor);
+      g.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const starTex = makeSoftCircleTexture('rgba(255,244,205,0.85)', 'rgba(255,220,145,0.18)');
+
+    // 真实实体雪景球雪花贴图 1：饱满精致的六角雪花结晶 + 柔软乳白雪绒边缘（绝不像针尖光点！）
+    function makeSnowflakeFlakeTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.translate(64, 64);
+
+      // 柔和饱满的乳白实心雪絮核（模拟水球里真实漂浮的塑料/云母雪片厚度感）
+      const bg = ctx.createRadialGradient(0, 0, 2, 0, 0, 56);
+      bg.addColorStop(0.0, 'rgba(255,255,255,0.96)');
+      bg.addColorStop(0.38, 'rgba(248,252,255,0.88)');
+      bg.addColorStop(0.72, 'rgba(232,244,255,0.34)');
+      bg.addColorStop(1.0, 'rgba(220,238,255,0.0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 精致柔化的 6 瓣雪花轮廓（让放大或近看时真正像一片一片可爱雪花！）
+      ctx.strokeStyle = 'rgba(255,255,255,0.94)';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        ctx.save();
+        ctx.rotate((i * Math.PI) / 3);
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -46);
+        ctx.stroke();
+
+        // 侧分支
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -24);
+        ctx.lineTo(-11, -34);
+        ctx.moveTo(0, -24);
+        ctx.lineTo(11, -34);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // 真实实体雪景球雪花贴图 2：蓬松不规则小雪絮（模拟水球里漫天纷飞的白色小雪瓣！）
+    function makeSnowFluffTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 96;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(46, 44, 4, 48, 48, 42);
+      g.addColorStop(0.0, 'rgba(255,255,255,0.98)');
+      g.addColorStop(0.58, 'rgba(246,251,255,0.90)');
+      g.addColorStop(0.84, 'rgba(232,244,255,0.42)');
+      g.addColorStop(1.0, 'rgba(220,238,255,0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(48, 48, 40, 33, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const flakeBigTex = makeSnowflakeFlakeTexture();
+    const flakeMidTex = makeSnowFluffTexture();
+
+    // 璀璨圣诞彩灯星芒光晕贴图（十字微星芒 + 柔和暖光晕，让灯泡闪烁极其惊艳！）
+    function makeBulbHaloTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      g.addColorStop(0.22, 'rgba(255,240,195,0.85)');
+      g.addColorStop(0.55, 'rgba(255,205,110,0.28)');
+      g.addColorStop(1.0, 'rgba(255,190,80,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.save();
+      ctx.translate(64, 64);
+      for (let k = 0; k < 2; k++) {
+        ctx.rotate(Math.PI / 2);
+        const sg = ctx.createLinearGradient(-56, 0, 56, 0);
+        sg.addColorStop(0.0, 'rgba(255,255,255,0)');
+        sg.addColorStop(0.5, 'rgba(255,252,235,0.72)');
+        sg.addColorStop(1.0, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(-56, -2.2, 112, 4.4);
+      }
+      ctx.restore();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    const bulbHaloTex = makeBulbHaloTexture();
+
+    // 3D 物体空间无 UV 接缝柔和植绒着色器补丁（彻底告别 UV 接缝 dFdx 白灰噪点！）
+    function applySeamless3DFlockShader(mat) {
+      mat.userData.uFlockStrength = { value: flockEnabled ? 1.0 : 0.0 };
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uFlockStrength = mat.userData.uFlockStrength;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nvarying vec3 vFlockLocalPos;`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFlockLocalPos = position;`);
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform float uFlockStrength;
+            varying vec3 vFlockLocalPos;
+            float flockHash3(vec3 p) {
+              p = fract(p * 0.3183099 + 0.1);
+              p *= 17.0;
+              return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+            }
+            float flockNoise3(vec3 x) {
+              vec3 i = floor(x);
+              vec3 f = fract(x);
+              f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(flockHash3(i + vec3(0,0,0)), flockHash3(i + vec3(1,0,0)), f.x),
+                    mix(flockHash3(i + vec3(0,1,0)), flockHash3(i + vec3(1,1,0)), f.x), f.y),
+                mix(mix(flockHash3(i + vec3(0,0,1)), flockHash3(i + vec3(1,0,1)), f.x),
+                    mix(flockHash3(i + vec3(0,1,1)), flockHash3(i + vec3(1,1,1)), f.x), f.y),
+                f.z
+              );
+            }`
+          )
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+            if (uFlockStrength > 0.01) {
+              // 连续 3D 空间柔和暖白桃绒纤维微质感（0 UV 接缝，绝无暗黑碎点！）
+              float f1 = flockNoise3(vFlockLocalPos * 320.0);
+              float f2 = flockNoise3(vFlockLocalPos * 680.0);
+              float fuzz = (f1 * 0.62 + f2 * 0.38) - 0.5;
+              // 轻微提亮绒面微纤维高点，避免暗点显脏
+              diffuseColor.rgb *= (1.0 + fuzz * 0.055 * uFlockStrength + 0.015 * uFlockStrength);
+            }`
+          );
+      };
+    }
+
+    const bgStarCount = 75;
+    const bgStarPos = new Float32Array(bgStarCount * 3);
+    for (let i = 0; i < bgStarCount; i++) {
+      const r = 2.4 + Math.random() * 2.8;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      bgStarPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      bgStarPos[i * 3 + 1] = Math.abs(r * Math.cos(phi)) * 0.9 - 0.1;
+      bgStarPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const bgStarGeo = new THREE.BufferGeometry();
+    bgStarGeo.setAttribute('position', new THREE.BufferAttribute(bgStarPos, 3));
+    const bgStars = new THREE.Points(
+      bgStarGeo,
+      new THREE.PointsMaterial({
+        size: 0.026,
+        map: starTex,
+        transparent: true,
+        opacity: 0.30,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    scene.add(bgStars);
+
+    // =========================================================================
+    // 3. 真实实体雪景球双层大雪片重力物理系统（大小错落 + 空中缓缓旋转 + 梦幻雪片质感！）
+    //    层 1：210 片大小错落的六角晶莹雪片 + 层 2：330 片蓬松乳白水球雪絮
+    // =========================================================================
+    const GLOBE_CENTER = new THREE.Vector3(0.0, 0.215, 0.0);
+    const GLOBE_R = 0.168;
+    const LAWN_FLOOR_Y = 0.104;
+
+    const BIG_SNOW_COUNT = 210;
+    const MID_SNOW_COUNT = 330;
+    const SNOW_COUNT = BIG_SNOW_COUNT + MID_SNOW_COUNT;
+    const bigSnowPos = new Float32Array(BIG_SNOW_COUNT * 3);
+    const midSnowPos = new Float32Array(MID_SNOW_COUNT * 3);
+    const bigSnowSize = new Float32Array(BIG_SNOW_COUNT);
+    const midSnowSize = new Float32Array(MID_SNOW_COUNT);
+    const bigSnowSpin = new Float32Array(BIG_SNOW_COUNT * 2); // [phase, speed]
+    const midSnowSpin = new Float32Array(MID_SNOW_COUNT * 2);
+    const snowVel = [];
+    const snowMeta = [];
+
+    function randomPointInGlobe(biasTop = false) {
+      for (let tries = 0; tries < 50; tries++) {
+        const x = (Math.random() * 2 - 1) * GLOBE_R;
+        const y = (Math.random() * 2 - 1) * GLOBE_R + GLOBE_CENTER.y;
+        const z = (Math.random() * 2 - 1) * GLOBE_R;
+        const dx = x - GLOBE_CENTER.x;
+        const dy = y - GLOBE_CENTER.y;
+        const dz = z - GLOBE_CENTER.z;
+        if (dx * dx + dy * dy + dz * dz < (GLOBE_R * 0.95) ** 2 && y > LAWN_FLOOR_Y + 0.005) {
+          if (!biasTop || y > GLOBE_CENTER.y + 0.05) return [x, y, z];
+        }
+      }
+      return [0, GLOBE_CENTER.y + 0.08, 0];
+    }
+
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      const isBig = i < BIG_SNOW_COUNT;
+      const [x, y, z] = randomPointInGlobe(false);
+      if (isBig) {
+        bigSnowPos[i * 3] = x;
+        bigSnowPos[i * 3 + 1] = y;
+        bigSnowPos[i * 3 + 2] = z;
+        // 大小错落有致的精致六角雪景球雪片（远看丰盈梦幻，近看清晰不糊脸！）
+        bigSnowSize[i] = 0.0115 + Math.pow(Math.random(), 1.35) * 0.0105;
+        bigSnowSpin[i * 2] = Math.random() * Math.PI * 2;
+        bigSnowSpin[i * 2 + 1] = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.95);
+      } else {
+        const j = i - BIG_SNOW_COUNT;
+        midSnowPos[j * 3] = x;
+        midSnowPos[j * 3 + 1] = y;
+        midSnowPos[j * 3 + 2] = z;
+        midSnowSize[j] = 0.0055 + Math.random() * 0.0058;
+        midSnowSpin[j * 2] = Math.random() * Math.PI * 2;
+        midSnowSpin[j * 2 + 1] = (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.7);
+      }
+      snowVel.push(new THREE.Vector3(
+        (Math.random() - 0.5) * 0.016,
+        -0.012 - Math.random() * 0.016,
+        (Math.random() - 0.5) * 0.016
+      ));
+      snowMeta.push({
+        isBig,
+        fallSpeed: isBig ? (0.022 + Math.random() * 0.018) : (0.015 + Math.random() * 0.016),
+        swirlPhase: Math.random() * Math.PI * 2,
+        swirlFreq: 0.75 + Math.random() * 1.35,
+        swirlAmp: isBig ? (0.011 + Math.random() * 0.014) : (0.008 + Math.random() * 0.012),
+      });
+    }
+
+    const snowUniformTime = { value: 0 };
+    const snowUniformScale = { value: window.innerHeight * Math.min(window.devicePixelRatio, 2) * 0.85 };
+
+    function createSnowFlakeShaderMaterial(tex, baseOpacity, tintHex, maxPx = 26.0) {
+      return new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uMap: { value: tex },
+          uTime: snowUniformTime,
+          uScale: snowUniformScale,
+          uOpacity: { value: baseOpacity },
+          uColor: { value: new THREE.Color(tintHex) },
+          uMaxPx: { value: maxPx },
+        },
+        vertexShader: `
+          attribute float aSize;
+          attribute vec2 aSpin;
+          uniform float uTime;
+          uniform float uScale;
+          uniform float uMaxPx;
+          varying float vAngle;
+          varying float vFaceFade;
+          void main() {
+            vAngle = aSpin.x + uTime * aSpin.y;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            float dist = max(-mvPos.z, 0.14);
+            gl_PointSize = clamp(aSize * uScale / dist, 2.5, uMaxPx);
+            // 当雪片正好飘到兔子和小狐狸正脸前面很近时柔和淡化，不遮挡五官表情
+            float nearFace = smoothstep(0.035, 0.105, length(position.xy - vec2(0.005, 0.165)));
+            vFaceFade = position.z > 0.035 ? mix(0.45, 1.0, nearFace) : 1.0;
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform float uOpacity;
+          uniform vec3 uColor;
+          varying float vAngle;
+          varying float vFaceFade;
+          void main() {
+            vec2 uv = gl_PointCoord - 0.5;
+            float c = cos(vAngle);
+            float s = sin(vAngle);
+            vec2 ruv = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c) + 0.5;
+            vec4 tex = texture2D(uMap, ruv);
+            float a = tex.a * uOpacity * vFaceFade;
+            if (a < 0.02) discard;
+            gl_FragColor = vec4(tex.rgb * uColor, a);
+          }
+        `,
+      });
+    }
+
+    const snowGroup = new THREE.Group();
+    scene.add(snowGroup);
+
+    const bigSnowGeo = new THREE.BufferGeometry();
+    bigSnowGeo.setAttribute('position', new THREE.BufferAttribute(bigSnowPos, 3));
+    bigSnowGeo.setAttribute('aSize', new THREE.BufferAttribute(bigSnowSize, 1));
+    bigSnowGeo.setAttribute('aSpin', new THREE.BufferAttribute(bigSnowSpin, 2));
+    const bigSnowPoints = new THREE.Points(
+      bigSnowGeo,
+      createSnowFlakeShaderMaterial(flakeBigTex, 0.92, 0xffffff, 26.0)
+    );
+    bigSnowPoints.renderOrder = 3;
+    snowGroup.add(bigSnowPoints);
+
+    const midSnowGeo = new THREE.BufferGeometry();
+    midSnowGeo.setAttribute('position', new THREE.BufferAttribute(midSnowPos, 3));
+    midSnowGeo.setAttribute('aSize', new THREE.BufferAttribute(midSnowSize, 1));
+    midSnowGeo.setAttribute('aSpin', new THREE.BufferAttribute(midSnowSpin, 2));
+    const midSnowPoints = new THREE.Points(
+      midSnowGeo,
+      createSnowFlakeShaderMaterial(flakeMidTex, 0.72, 0xf4faff, 14.0)
+    );
+    midSnowPoints.renderOrder = 3;
+    snowGroup.add(midSnowPoints);
+
+    // 兼容控制引用
+    const snowPoints = snowGroup;
+
+    // 物理控制状态
+    const physicsState = {
+      snowEnabled: true,          // 是否显示/运行飘雪
+      continuousFall: true,       // 默认持续温柔飘雪；开启手机重力或点击倒置后切为真实雪球物理！
+      sensorActive: false,        // 手机重力传感器是否开启
+      manualInverted: false,      // 电脑/无传感器时的「模拟倒置」状态
+      gravityWorld: new THREE.Vector3(0, -1, 0),
+      targetGravity: new THREE.Vector3(0, -1, 0),
+      wasUpsideDown: false,
+      lastShakeTime: 0,
+      shakeVisualTimer: 0,
+    };
+
+    // 摇晃雪景球：给双层雪片施加轻柔旋涡冲量 + 轻微晃动雪球动画
+    function triggerShakeSnow(strength = 1.0) {
+      if (!physicsState.snowEnabled) {
+        physicsState.snowEnabled = true;
+        snowPoints.visible = true;
+        updateSnowButtonUI();
+      }
+      physicsState.shakeVisualTimer = 0.55;
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        const isBig = i < BIG_SNOW_COUNT;
+        const arr = isBig ? bigSnowPos : midSnowPos;
+        const idx = (isBig ? i : (i - BIG_SNOW_COUNT)) * 3;
+        const px = arr[idx] - GLOBE_CENTER.x;
+        const pz = arr[idx + 2] - GLOBE_CENTER.z;
+        const v = snowVel[i];
+        v.x += (-pz * 1.4 + (Math.random() - 0.5) * 0.22) * strength;
+        v.y += (0.14 + Math.random() * 0.20) * strength;
+        v.z += (px * 1.4 + (Math.random() - 0.5) * 0.22) * strength;
+      }
+    }
+
+    function updateSnowPhysics(dt, elapsed) {
+      if (!physicsState.snowEnabled) return;
+      const safeDt = Math.min(dt, 0.04);
+
+      physicsState.gravityWorld.lerp(physicsState.targetGravity, 0.14);
+      const gx = physicsState.gravityWorld.x;
+      const gy = physicsState.gravityWorld.y;
+      const gz = physicsState.gravityWorld.z;
+      const isUpsideDown = gy > 0.25;
+      const drag = Math.exp(-2.8 * safeDt);
+
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        const m = snowMeta[i];
+        const arr = m.isBig ? bigSnowPos : midSnowPos;
+        const idx = (m.isBig ? i : (i - BIG_SNOW_COUNT)) * 3;
+        const v = snowVel[i];
+
+        const speedSq = v.x * v.x + v.y * v.y + v.z * v.z;
+        const swirl = (speedSq > 0.00004 || physicsState.continuousFall) ? 1.0 : 0.0;
+        const sx = Math.sin(elapsed * m.swirlFreq + m.swirlPhase) * m.swirlAmp * swirl;
+        const sz = Math.cos(elapsed * m.swirlFreq * 0.9 + m.swirlPhase) * m.swirlAmp * swirl;
+
+        const gScale = m.fallSpeed * 3.1;
+        v.x = (v.x + (gx * gScale + sx * 2.2) * safeDt) * drag;
+        v.y = (v.y + (gy * gScale) * safeDt) * drag;
+        v.z = (v.z + (gz * gScale + sz * 2.2) * safeDt) * drag;
+
+        let nx = arr[idx] + v.x * safeDt;
+        let ny = arr[idx + 1] + v.y * safeDt;
+        let nz = arr[idx + 2] + v.z * safeDt;
+
+        const rHoriz = Math.sqrt(nx * nx + nz * nz);
+        const floorY = LAWN_FLOOR_Y + 0.008 * Math.cos(Math.min(rHoriz / 0.135, 1.0) * Math.PI * 0.5);
+        if (ny < floorY) {
+          if (physicsState.continuousFall && !physicsState.sensorActive && !physicsState.manualInverted) {
+            const [rx, ry, rz] = randomPointInGlobe(true);
+            nx = rx; ny = ry; nz = rz;
+            v.set((Math.random() - 0.5) * 0.012, -m.fallSpeed * 0.6, (Math.random() - 0.5) * 0.012);
+          } else {
+            ny = floorY;
+            if (v.y < 0) v.y *= -0.05;
+            v.x *= 0.65;
+            v.z *= 0.65;
+          }
+        }
+
+        const dx = nx - GLOBE_CENTER.x;
+        const dy = ny - GLOBE_CENTER.y;
+        const dz = nz - GLOBE_CENTER.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist > GLOBE_R) {
+          const inv = GLOBE_R / dist;
+          const ux = dx / dist, uy = dy / dist, uz = dz / dist;
+          nx = GLOBE_CENTER.x + dx * inv;
+          ny = GLOBE_CENTER.y + dy * inv;
+          nz = GLOBE_CENTER.z + dz * inv;
+          const vn = v.x * ux + v.y * uy + v.z * uz;
+          if (vn > 0) {
+            v.x -= vn * ux * 1.1;
+            v.y -= vn * uy * 1.1;
+            v.z -= vn * uz * 1.1;
+          }
+          if (isUpsideDown && uy > 0.3) {
+            v.x *= 0.82;
+            v.z *= 0.82;
+          }
+        }
+
+        arr[idx] = nx;
+        arr[idx + 1] = ny;
+        arr[idx + 2] = nz;
+      }
+      bigSnowGeo.attributes.position.needsUpdate = true;
+      midSnowGeo.attributes.position.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 4. 加载双版本精修 GLB（A 甜蜜贴贴 / B 互送礼物），共享丝滑切换
+    // =========================================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('./vendor/draco/');
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    const models = { A: null, B: null };
+    const animatedRefs = {
+      A: { glass: null, bulbs: [], star: null, heart: null, animalMats: [] },
+      B: { glass: null, bulbs: [], star: null, heart: null, animalMats: [] }
+    };
+    let currentMode = 'A';
+    let showGlass = true;
+    let flockEnabled = true;
+
+    // 真实清透水晶玻璃罩着色器（正中心 99% 绝对通透零白雾，边缘呈现玻璃厚壁菲涅尔折光 + 清脆锐利高光点）
+    function createCrystalGlassMaterial() {
+      return new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+        uniforms: {
+          uLightDir1: { value: new THREE.Vector3(-0.55, 0.72, 0.65).normalize() },
+          uLightDir2: { value: new THREE.Vector3(0.68, 0.45, 0.52).normalize() },
+          uRimColor:  { value: new THREE.Color(0xdcf0ff) },
+          uWarmTint:  { value: new THREE.Color(0xfff1d6) }
+        },
+        vertexShader: `
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldPos = worldPos.xyz;
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uLightDir1;
+          uniform vec3 uLightDir2;
+          uniform vec3 uRimColor;
+          uniform vec3 uWarmTint;
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
+
+          void main() {
+            vec3 N = normalize(vWorldNormal);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float ndotv = clamp(dot(N, V), 0.0, 1.0);
+
+            // 1) 真实玻璃菲涅尔厚壁边缘折光（正中央几乎为 0，告别肥皂泡白雾！）
+            float fresnel = pow(1.0 - ndotv, 3.8);
+            float thinRim = pow(1.0 - ndotv, 7.5);
+
+            // 2) 清脆锐利的水晶玻璃表面高光（硬朗镜面感，一眼像真玻璃罩）
+            vec3 H1 = normalize(uLightDir1 + V);
+            vec3 H2 = normalize(uLightDir2 + V);
+            float specSharp = pow(max(dot(N, H1), 0.0), 260.0) * 0.92;
+            float specSoft  = pow(max(dot(N, H1), 0.0), 42.0)  * 0.11;
+            float specSub   = pow(max(dot(N, H2), 0.0), 140.0) * 0.30;
+
+            // 3) 玻璃外沿冷暖交错环境折光色
+            vec3 rimCol = mix(uRimColor, uWarmTint, smoothstep(-0.2, 0.6, N.y) * 0.35);
+            vec3 color = rimCol * (fresnel * 0.55 + thinRim * 0.55)
+                       + vec3(1.0, 0.99, 0.96) * (specSharp + specSoft)
+                       + vec3(0.86, 0.94, 1.0) * specSub;
+
+            // 中心 alpha 仅 ~0.01，仅在边缘和高光处显现玻璃实体感
+            float alpha = clamp(0.01 + fresnel * 0.42 + thinRim * 0.28 + specSharp * 0.85 + specSoft + specSub * 0.5, 0.0, 0.88);
+            gl_FragColor = vec4(color, alpha);
+          }
+        `
+      });
+    }
+
+    const sharedCrystalGlassMat = createCrystalGlassMaterial();
+
+    function enhanceLoadedModel(root, key) {
+      const refs = animatedRefs[key];
+      const bulbMeshes = [];
+      let starMesh = null;
+
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        const name = obj.name || '';
+        const mat = obj.material;
+
+        // 1) 清透高级水晶球玻璃罩（中心零雾气 + 玻璃厚壁菲涅尔亮边 + 锐利高光）
+        if (name.includes('GlassDome') || (mat && mat.name && mat.name.includes('GlassDome'))) {
+          obj.material = sharedCrystalGlassMat;
+          obj.renderOrder = 5;
+          obj.visible = showGlass;
+          refs.glass = obj;
+          return;
+        }
+
+        // 2) 48 颗圣诞小灯泡（分三色 + 后续自动挂载闪烁星芒光晕！）
+        if (name.includes('FairyBulb')) {
+          if (mat) {
+            const mName = mat.name || '';
+            let colHex = 0xffc652;
+            if (mName.includes('WarmWhite')) colHex = 0xfff3cf;
+            else if (mName.includes('WarmRed')) colHex = 0xff5a52;
+
+            const mClone = mat.clone();
+            mClone.color = new THREE.Color(colHex);
+            mClone.emissive = new THREE.Color(colHex);
+            mClone.emissiveIntensity = 2.6;
+            mClone.roughness = 0.15;
+            obj.material = mClone;
+            bulbMeshes.push({ mesh: obj, mat: mClone, colorHex: colHex });
+          }
+          return;
+        }
+
+        if (name.includes('TreeTopStar')) {
+          if (mat) {
+            mat.emissive = new THREE.Color(0xffc342);
+            mat.emissiveIntensity = 1.4;
+            refs.star = mat;
+            starMesh = obj;
+          }
+          return;
+        }
+
+        // 3) A 版头顶浪漫粉红小爱心
+        if (name.includes('CuddleHeart')) {
+          refs.heart = { obj, baseY: obj.position.y };
+          return;
+        }
+
+        // 4) 胖白兔与小橙狐狸：完整保留 Blender 原生平滑顶点法线（绝不 computeVertexNormals 炸裂 UV 岛！），
+        //    采用 3D 物体空间无接缝柔雾植绒 + 同色系天鹅绒 Sheen，100% 彻底零白灰麻点！
+        if ((name.includes('MochiRabbit') || name.includes('OrangeFox')) && mat) {
+          const isFox = name.includes('OrangeFox');
+          const animalMat = new THREE.MeshPhysicalMaterial({
+            map: mat.map || null,
+            color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+            roughness: flockEnabled ? 0.96 : 0.44,
+            metalness: 0.0,
+            reflectivity: flockEnabled ? 0.04 : 0.36,
+            envMapIntensity: flockEnabled ? 0.24 : 0.45,
+            sheen: flockEnabled ? 1.0 : 0.0,
+            sheenRoughness: flockEnabled ? 0.38 : 0.80,
+            sheenColor: new THREE.Color(isFox ? 0xffd6b0 : 0xffffff),
+          });
+          applySeamless3DFlockShader(animalMat);
+          obj.material = animalMat;
+          refs.animalMats.push(animalMat);
+        }
+      });
+
+      // 先更新世界矩阵，给每一颗圣诞小灯泡和树顶大金星精确挂上星芒闪烁光晕精灵！
+      root.updateMatrixWorld(true);
+      bulbMeshes.forEach((item, idx) => {
+        const sMat = new THREE.SpriteMaterial({
+          map: bulbHaloTex,
+          color: new THREE.Color(item.colorHex),
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        const halo = new THREE.Sprite(sMat);
+        // 放到灯泡局部原点（略微向球外偏移 1mm 避免被树枝半遮）
+        const localPos = new THREE.Vector3();
+        item.mesh.getWorldPosition(localPos);
+        halo.position.copy(localPos);
+        halo.scale.set(0.022, 0.022, 1);
+        halo.renderOrder = 4;
+        root.add(halo);
+        refs.bulbs.push({
+          mat: item.mat,
+          halo,
+          haloMat: sMat,
+          group: idx % 3,                      // 分 3 组交替闪烁节奏！
+          phase: (idx * 1.37) % (Math.PI * 2),
+          speed: 2.8 + (idx % 4) * 0.65,
+        });
+      });
+
+      if (starMesh) {
+        const stMat = new THREE.SpriteMaterial({
+          map: bulbHaloTex,
+          color: 0xffd56b,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        const starHalo = new THREE.Sprite(stMat);
+        const spos = new THREE.Vector3();
+        starMesh.getWorldPosition(spos);
+        starHalo.position.copy(spos);
+        starHalo.scale.set(0.068, 0.068, 1);
+        starHalo.renderOrder = 4;
+        root.add(starHalo);
+        refs.starHalo = starHalo;
+        refs.starHaloMat = stMat;
+      }
+    }
+
+    function loadModel(key, url, onProgress) {
+      return new Promise((resolve, reject) => {
+        gltfLoader.load(
+          url,
+          (gltf) => {
+            const root = gltf.scene;
+            enhanceLoadedModel(root, key);
+            root.visible = (key === currentMode);
+            worldGroup.add(root);
+            models[key] = root;
+            resolve(root);
+          },
+          (xhr) => {
+            if (onProgress && xhr && xhr.total > 0) {
+              const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+              onProgress(pct);
+            }
+          },
+          reject
+        );
+      });
+    }
+
+    // 轻提示气泡
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg, duration = 2600) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
+    }
+
+    // 启动加载：先极速加载 A 版秒开展示，再在后台无缝预加载 B 版（支持 URL ?view= 自检模式）
+    const MODEL_VER = 'v10';
+    const urlParams = new URLSearchParams(window.location.search);
+    const reqView = urlParams.get('view') || '';
+    const loadingEl = document.getElementById('loading');
+    const loadingText = document.getElementById('loading-text');
+    loadModel('A', `./models/vA_cuddle.glb?${MODEL_VER}`, (pct) => {
+      loadingText.textContent = `正在装入 Z & F 圣诞雪景球... ${pct}%`;
+    })
+      .then(async () => {
+        loadingEl.classList.add('hidden');
+        if (reqView === 'closeup') {
+          camera.position.set(0.03, 0.19, 0.36);
+          controls.target.set(0.01, 0.155, -0.045);
+          showGlass = false;
+          if (animatedRefs.A.glass) animatedRefs.A.glass.visible = false;
+          controls.update();
+        } else if (reqView === 'side') {
+          camera.position.set(0.32, 0.21, 0.22);
+          controls.target.set(0.02, 0.175, -0.02);
+          controls.update();
+        } else if (reqView === 'back') {
+          camera.position.set(0.0, 0.24, -0.58);
+          controls.target.set(0.0, 0.19, 0.0);
+          controls.update();
+        } else if (reqView === 'gift') {
+          await switchMode('B');
+          camera.position.set(0.0, 0.255, getIdealCameraDistance());
+          controls.update();
+        } else if (reqView === 'gift_close') {
+          await switchMode('B');
+          camera.position.set(-0.04, 0.185, 0.34);
+          controls.target.set(0.015, 0.155, -0.04);
+          showGlass = false;
+          if (animatedRefs.B.glass) animatedRefs.B.glass.visible = false;
+          physicsState.snowEnabled = false;
+          snowPoints.visible = false;
+          controls.update();
+        } else if (reqView === 'fox_close') {
+          camera.position.set(0.055, 0.175, 0.21);
+          controls.target.set(0.045, 0.155, -0.045);
+          showGlass = false;
+          if (animatedRefs.A.glass) animatedRefs.A.glass.visible = false;
+          physicsState.snowEnabled = false;
+          snowPoints.visible = false;
+          controls.update();
+        }
+        // 后台悄悄预加载 B 版
+        if (!models.B) loadModel('B', `./models/vB_gift.glb?${MODEL_VER}`).catch(() => {});
+      })
+      .catch((err) => {
+        console.error(err);
+        loadingText.textContent = '模型加载失败，请通过本地/HTTPS 服务器打开页面';
+      });
+
+    // =========================================================================
+    // 5. 按钮交互 & 手机重力传感器（倒置下沉 → 翻正下雪 + 摇一摇下雪！）
+    // =========================================================================
+    const btnModeA = document.getElementById('btn-mode-a');
+    const btnModeB = document.getElementById('btn-mode-b');
+    const btnShake = document.getElementById('btn-shake');
+    const btnFlip = document.getElementById('btn-flip');
+    const btnGravity = document.getElementById('btn-gravity');
+    const btnSnowToggle = document.getElementById('btn-snow-toggle');
+    const btnFlock = document.getElementById('btn-flock');
+    const btnGlass = document.getElementById('btn-glass');
+
+    function applyFlockState() {
+      ['A', 'B'].forEach((k) => {
+        animatedRefs[k].animalMats.forEach((m) => {
+          if (m.userData.uFlockStrength) {
+            m.userData.uFlockStrength.value = flockEnabled ? 1.0 : 0.0;
+          }
+          m.roughness = flockEnabled ? 0.96 : 0.44;
+          m.reflectivity = flockEnabled ? 0.04 : 0.36;
+          m.envMapIntensity = flockEnabled ? 0.24 : 0.45;
+          m.sheen = flockEnabled ? 1.0 : 0.0;
+          m.sheenRoughness = flockEnabled ? 0.38 : 0.80;
+          m.needsUpdate = true;
+        });
+      });
+      btnFlock.setAttribute('aria-pressed', String(flockEnabled));
+      btnFlock.textContent = flockEnabled ? '🧸 植绒: 开' : '🧸 植绒: 关';
+    }
+
+    btnFlock.addEventListener('click', () => {
+      flockEnabled = !flockEnabled;
+      applyFlockState();
+      showToast(flockEnabled ? '🧸 已切换为：细腻植绒质感' : '✨ 已切换为：无植绒温润磨砂手办质感', 2000);
+    });
+
+    async function switchMode(targetMode) {
+      if (targetMode === currentMode) return;
+      if (!models[targetMode]) {
+        showToast('正在加载场景，请稍候...');
+        try {
+          await loadModel(targetMode, targetMode === 'A' ? `./models/vA_cuddle.glb?${MODEL_VER}` : `./models/vB_gift.glb?${MODEL_VER}`);
+        } catch {
+          showToast('加载失败，请重试');
+          return;
+        }
+      }
+      currentMode = targetMode;
+      if (models.A) models.A.visible = (currentMode === 'A');
+      if (models.B) models.B.visible = (currentMode === 'B');
+      btnModeA.setAttribute('aria-pressed', String(currentMode === 'A'));
+      btnModeB.setAttribute('aria-pressed', String(currentMode === 'B'));
+      showToast(currentMode === 'A' ? '💕 已切换至：贴贴版' : '🎁 已切换至：礼物版', 1800);
+    }
+
+    btnModeA.addEventListener('click', () => switchMode('A'));
+    btnModeB.addEventListener('click', () => switchMode('B'));
+
+    btnShake.addEventListener('click', () => {
+      triggerShakeSnow(1.05);
+      showToast('❄️ 晃动雪球，漫天飘雪啦~', 1800);
+    });
+
+    // 模拟倒置按钮（电脑/手机随时体验倒置聚雪 → 翻正下雪！）
+    btnFlip.addEventListener('click', () => {
+      if (physicsState.sensorActive) {
+        disableDeviceSensor();
+      }
+      physicsState.manualInverted = !physicsState.manualInverted;
+      physicsState.continuousFall = false; // 进入真实物理模式，倒置聚顶、翻正缓缓下雪落定！
+      if (!physicsState.snowEnabled) {
+        physicsState.snowEnabled = true;
+        snowPoints.visible = true;
+        updateSnowButtonUI();
+      }
+      btnFlip.setAttribute('aria-pressed', String(physicsState.manualInverted));
+      if (physicsState.manualInverted) {
+        physicsState.targetGravity.set(0, 1.0, 0);
+        btnFlip.textContent = '🔄 翻正下雪';
+        showToast('✨ 雪球已倒置，雪花向球顶汇聚中，再点一次翻正下雪！', 3200);
+      } else {
+        physicsState.targetGravity.set(0, -1.0, 0);
+        btnFlip.textContent = '🔄 倒置雪球';
+        // 翻正瞬间给一丝温柔微扩散，让雪花从球顶优雅散落
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          snowVel[i].x += (Math.random() - 0.5) * 0.05;
+          snowVel[i].z += (Math.random() - 0.5) * 0.05;
+        }
+        showToast('❄️ 雪球已翻正，开始下雪啦~', 2200);
+      }
+    });
+
+    function updateSnowButtonUI() {
+      btnSnowToggle.setAttribute('aria-pressed', String(physicsState.snowEnabled));
+      btnSnowToggle.textContent = physicsState.snowEnabled ? '✨ 飘雪: 开' : '✨ 飘雪: 关';
+    }
+
+    btnSnowToggle.addEventListener('click', () => {
+      physicsState.snowEnabled = !physicsState.snowEnabled;
+      snowPoints.visible = physicsState.snowEnabled;
+      if (physicsState.snowEnabled && !physicsState.sensorActive && !physicsState.manualInverted) {
+        physicsState.continuousFall = true;
+      }
+      updateSnowButtonUI();
+      showToast(physicsState.snowEnabled ? '✨ 已开启雪景球飘雪' : '🌙 已关闭飘雪', 1600);
+    });
+
+    btnGlass.addEventListener('click', () => {
+      showGlass = !showGlass;
+      btnGlass.setAttribute('aria-pressed', String(showGlass));
+      if (animatedRefs.A.glass) animatedRefs.A.glass.visible = showGlass;
+      if (animatedRefs.B.glass) animatedRefs.B.glass.visible = showGlass;
+      showToast(showGlass ? '🔮 已显示水晶玻璃罩' : '👀 已隐藏玻璃罩，可拉近细看植绒细节', 2000);
+    });
+
+    // 真实手机重力感应（支持 iOS 13+ requestPermission & Android DeviceMotionEvent，并自动校准 iOS/Android Y 轴符号差异！）
+    let gravityYSign = null; // 首次开启正拿手机时自动探测：iOS 正拿 ag.y≈-9.8 -> +1；Android 正拿 ag.y≈+9.8 -> -1
+
+    function handleDeviceMotion(e) {
+      const ag = e.accelerationIncludingGravity;
+      if (!ag || (ag.x === null && ag.y === null && ag.z === null)) return;
+
+      const gxRaw = ag.x || 0;
+      const gyRaw = ag.y || 0;
+      const gzRaw = ag.z || 0;
+      const mag = Math.sqrt(gxRaw * gxRaw + gyRaw * gyRaw + gzRaw * gzRaw) || 9.8;
+
+      // 自动校准正拿方向，保证 iOS 和 Android 竖屏正拿时 ny≈-1（下雪），倒置时 ny≈+1（雪花向球顶汇聚）
+      if (gravityYSign === null && Math.abs(gyRaw) > 3.5) {
+        gravityYSign = gyRaw > 0 ? -1 : 1;
+      }
+      const sign = gravityYSign === null ? 1 : gravityYSign;
+
+      // 将手机左右倾角旋转到当前 3D 相机视角坐标系中
+      const az = controls.getAzimuthalAngle();
+      const nx = (gxRaw * sign) / mag;
+      const ny = (gyRaw * sign) / mag;
+      const nz = (gzRaw * sign) / mag;
+      const worldGx = nx * Math.cos(az) + nz * Math.sin(az);
+      const worldGz = -nx * Math.sin(az) + nz * Math.cos(az);
+
+      physicsState.targetGravity.set(worldGx, ny, worldGz);
+
+      // 倒置与翻正状态切换提示
+      if (ny > 0.55 && !physicsState.wasUpsideDown) {
+        physicsState.wasUpsideDown = true;
+        showToast('✨ 检测到倒置！雪花正在向球顶下沉，翻正手机就会下雪~', 2800);
+      } else if (ny < -0.45 && physicsState.wasUpsideDown) {
+        physicsState.wasUpsideDown = false;
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          snowVel[i].x += (Math.random() - 0.5) * 0.05;
+          snowVel[i].z += (Math.random() - 0.5) * 0.05;
+        }
+        showToast('❄️ 翻正成功，雪景球开始下雪啦~', 2200);
+      }
+
+      // 摇一摇检测（瞬时加速度大于 16.5 m/s²）
+      const now = performance.now();
+      if (mag > 16.5 && now - physicsState.lastShakeTime > 900) {
+        physicsState.lastShakeTime = now;
+        triggerShakeSnow(Math.min(1.4, (mag - 9.8) / 8.0));
+        showToast('❄️ 摇一摇触发大雪！', 1800);
+      }
+    }
+
+    function disableDeviceSensor() {
+      window.removeEventListener('devicemotion', handleDeviceMotion);
+      physicsState.sensorActive = false;
+      btnGravity.setAttribute('aria-pressed', 'false');
+      btnGravity.textContent = '📱 手机重力';
+      physicsState.targetGravity.set(0, -1, 0);
+      physicsState.continuousFall = true;
+    }
+
+    btnGravity.addEventListener('click', async () => {
+      if (physicsState.sensorActive) {
+        disableDeviceSensor();
+        showToast('已关闭手机重力感应，恢复默认温柔飘雪', 2000);
+        return;
+      }
+
+      if (typeof DeviceMotionEvent === 'undefined') {
+        showToast('当前设备不支持重力传感器，可点「倒置雪球」或「摇一摇」体验！', 3000);
+        return;
+      }
+
+      // iOS 13+ 必须由用户点击触发权限弹窗
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        try {
+          const perm = await DeviceMotionEvent.requestPermission();
+          if (perm !== 'granted') {
+            showToast('未获得传感器权限，可点「倒置雪球」按钮体验！', 2800);
+            return;
+          }
+        } catch (err) {
+          showToast('需通过 HTTPS 网址打开才可启用手机重力感应（或点「倒置雪球」体验）', 3400);
+          return;
+        }
+      }
+
+      physicsState.manualInverted = false;
+      btnFlip.setAttribute('aria-pressed', 'false');
+      btnFlip.textContent = '🔄 倒置雪球';
+      physicsState.sensorActive = true;
+      physicsState.continuousFall = false;
+      gravityYSign = null; // 每次开启按当前正拿姿态自动校准 iOS / Android 重力方向
+      if (!physicsState.snowEnabled) {
+        physicsState.snowEnabled = true;
+        snowPoints.visible = true;
+        updateSnowButtonUI();
+      }
+      window.addEventListener('devicemotion', handleDeviceMotion);
+      btnGravity.setAttribute('aria-pressed', 'true');
+      btnGravity.textContent = '📱 重力: 开';
+      showToast('📱 重力感应已开启！倒转手机聚雪、翻正下雪、摇一摇大雪！', 3400);
+    });
+
+    // =========================================================================
+    // 6. 主动画循环（圣诞灯串呼吸 + 小爱心微漂 + 摇晃弹性 + 雪球物理）
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      // 48 颗圣诞小灯泡明显的一明一暗星芒闪烁（三组交替 + 个体呼吸闪烁，圣诞氛围拉满！）
+      const activeRefs = animatedRefs[currentMode];
+      for (let i = 0; i < activeRefs.bulbs.length; i++) {
+        const b = activeRefs.bulbs[i];
+        // 组合“组交替闪烁波” + “个体灵动星闪”，对比度鲜明！
+        const wave = 0.5 + 0.5 * Math.sin(elapsed * b.speed + b.phase + b.group * 2.09);
+        const twinkle = Math.pow(wave, 2.2); // 0..1 锐化闪烁明暗对比！
+        b.mat.emissiveIntensity = 0.28 + twinkle * 4.2;
+        if (b.halo && b.haloMat) {
+          b.haloMat.opacity = 0.08 + twinkle * 0.88;
+          const hs = 0.011 + twinkle * 0.017;
+          b.halo.scale.set(hs, hs, 1);
+        }
+      }
+      if (activeRefs.star) {
+        const starPulse = 0.5 + 0.5 * Math.sin(elapsed * 2.2);
+        activeRefs.star.emissiveIntensity = 0.95 + starPulse * 1.15;
+        if (activeRefs.starHalo && activeRefs.starHaloMat) {
+          activeRefs.starHaloMat.opacity = 0.42 + starPulse * 0.42;
+          const ss = 0.056 + starPulse * 0.020;
+          activeRefs.starHalo.scale.set(ss, ss, 1);
+        }
+      }
+      if (activeRefs.heart) {
+        activeRefs.heart.obj.position.y = activeRefs.heart.baseY + Math.sin(elapsed * 2.2) * 0.0028;
+        const s = 1.0 + 0.055 * Math.sin(elapsed * 3.1);
+        activeRefs.heart.obj.scale.set(s, s, s);
+      }
+      treeGlowMain.intensity = 0.44 + 0.16 * Math.sin(elapsed * 3.0);
+
+      // 摇晃雪球时的温柔微晃动阻尼动画
+      if (physicsState.shakeVisualTimer > 0) {
+        physicsState.shakeVisualTimer = Math.max(0, physicsState.shakeVisualTimer - dt);
+        const amp = physicsState.shakeVisualTimer * 0.14;
+        worldGroup.rotation.z = Math.sin(elapsed * 38.0) * amp;
+        worldGroup.rotation.x = Math.cos(elapsed * 32.0) * amp * 0.45;
+      } else {
+        // 模拟倒置时，雪球本体平滑略微倾转给出直观视觉反馈（保持可读不头晕），手机真实倒置则由人手自然倒转手机！
+        const targetRotZ = physicsState.manualInverted ? Math.PI : 0;
+        worldGroup.rotation.z += (targetRotZ - worldGroup.rotation.z) * Math.min(1, dt * 6.5);
+        worldGroup.rotation.x *= 0.88;
+      }
+
+      // 当模拟倒置使整个雪球翻转 180° 时，雪花仍在世界坐标内受重力影响，因此跟随雪球旋转中心做精确对齐
+      snowPoints.rotation.copy(worldGroup.rotation);
+      // 因为 worldGroup 绕原点 (0,0,0) 旋转，为让倒置更优雅，让整个雪球绕球心 (0, 0.215, 0) 旋转！
+      worldGroup.position.set(0, 0, 0);
+      if (Math.abs(worldGroup.rotation.z) > 0.001) {
+        const pivot = GLOBE_CENTER;
+        const rotMat = new THREE.Matrix4().makeRotationFromEuler(worldGroup.rotation);
+        const rotatedPivot = pivot.clone().applyMatrix4(rotMat);
+        worldGroup.position.subVectors(pivot, rotatedPivot);
+        snowPoints.position.copy(worldGroup.position);
+      } else {
+        snowPoints.position.set(0, 0, 0);
+      }
+
+      // 物理更新（如果模拟倒置把球体和雪花组整体倒转了 180°，物理重力在局部坐标系里依然向上聚集到球顶！）
+      snowUniformTime.value = elapsed;
+      updateSnowPhysics(dt, elapsed);
+
+      // 背景星尘缓慢轻移
+      bgStars.rotation.y = elapsed * 0.015;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // 窗口自适应
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      snowUniformScale.value = window.innerHeight * Math.min(window.devicePixelRatio, 2) * 0.85;
+    });
+  </script>
+</body>
+</html>
