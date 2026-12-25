@@ -133,6 +133,49 @@
       z-index: 15;
       padding: 0 12px;
       pointer-events: none;
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }
+
+    /* 右上角极简全屏拍照按钮 */
+    .fs-btn {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 25;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text-main);
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      transition: opacity 0.32s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    .fs-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* 纯净全屏拍照模式：隐藏底部全部控件，按钮自动隐身，方便 100% 无遮挡截图/录屏 */
+    body.clean-fullscreen .controls-wrap {
+      opacity: 0;
+      transform: translateY(20px);
+      pointer-events: none;
+    }
+
+    body.clean-fullscreen .controls-wrap * {
+      pointer-events: none !important;
+    }
+
+    body.clean-fullscreen .fs-btn.auto-hide {
+      opacity: 0;
+      pointer-events: none;
     }
 
     .mode-switch {
@@ -300,6 +343,8 @@
     <h1 class="title-zf">Z &amp; F</h1>
     <div class="subtitle">Merry Christmas · 2026</div>
   </header>
+
+  <button class="fs-btn" id="btn-fullscreen" type="button" aria-pressed="false" title="纯净全屏模式，隐藏按钮方便拍照截图">⛶ 全屏</button>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1177,6 +1222,92 @@
     const btnSnowToggle = document.getElementById('btn-snow-toggle');
     const btnFlock = document.getElementById('btn-flock');
     const btnGlass = document.getElementById('btn-glass');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+
+    // =========================================================================
+    // 5.1 纯净全屏拍照模式（隐藏底部全部按钮 + 自动隐身退出键，100% 干净截图！）
+    // =========================================================================
+    let isCleanFullscreen = false;
+    let fsHideBtnTimer = null;
+    let lastTapTime = 0;
+
+    function peekExitButton() {
+      if (!isCleanFullscreen) return;
+      btnFullscreen.classList.remove('auto-hide');
+      clearTimeout(fsHideBtnTimer);
+      fsHideBtnTimer = setTimeout(() => {
+        if (isCleanFullscreen) btnFullscreen.classList.add('auto-hide');
+      }, 2600);
+    }
+
+    function enterCleanFullscreen() {
+      isCleanFullscreen = true;
+      document.body.classList.add('clean-fullscreen');
+      btnFullscreen.setAttribute('aria-pressed', 'true');
+      btnFullscreen.textContent = '✕ 退出';
+      // 安卓与桌面端尝试同步进入系统级全屏（iOS Safari 不支持时自动静默降级为纯净无按钮满屏）
+      const docEl = document.documentElement;
+      const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (reqFs) {
+        try { Promise.resolve(reqFs.call(docEl)).catch(() => {}); } catch (_) {}
+      }
+      showToast('📸 已进入纯净全屏 · 双击屏幕或轻点右上角退出', 2200);
+      clearTimeout(fsHideBtnTimer);
+      fsHideBtnTimer = setTimeout(() => {
+        if (isCleanFullscreen) btnFullscreen.classList.add('auto-hide');
+      }, 2200);
+    }
+
+    function exitCleanFullscreen() {
+      if (!isCleanFullscreen) return;
+      isCleanFullscreen = false;
+      clearTimeout(fsHideBtnTimer);
+      document.body.classList.remove('clean-fullscreen');
+      btnFullscreen.classList.remove('auto-hide');
+      btnFullscreen.setAttribute('aria-pressed', 'false');
+      btnFullscreen.textContent = '⛶ 全屏';
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exitFs) {
+          try { Promise.resolve(exitFs.call(document)).catch(() => {}); } catch (_) {}
+        }
+      }
+    }
+
+    btnFullscreen.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isCleanFullscreen) exitCleanFullscreen();
+      else enterCleanFullscreen();
+    });
+
+    // 纯净全屏下：拖动旋转时绝不弹出按钮影响截图；原地双击直接退出；原地单击轻唤出右上角「✕ 退出」2.6秒后自动隐藏
+    let fsDownX = 0, fsDownY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!isCleanFullscreen || !e.isPrimary) return;
+      fsDownX = e.clientX;
+      fsDownY = e.clientY;
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (!isCleanFullscreen || !e.isPrimary) return;
+      if (Math.hypot(e.clientX - fsDownX, e.clientY - fsDownY) > 10) return; // 拖动旋转不弹出退出键
+      const now = performance.now();
+      if (now - lastTapTime < 320) {
+        lastTapTime = 0;
+        exitCleanFullscreen();
+      } else {
+        lastTapTime = now;
+        peekExitButton();
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && isCleanFullscreen) {
+        exitCleanFullscreen();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isCleanFullscreen) exitCleanFullscreen();
+    });
 
     function applyFlockState() {
       ['A', 'B'].forEach((k) => {
