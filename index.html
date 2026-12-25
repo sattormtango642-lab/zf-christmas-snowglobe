@@ -1414,33 +1414,38 @@
     });
 
     // 默认开启手机重力：
-    // - Android 及无需弹窗设备：页面打开即自动静默开启重力感应
-    // - iOS 13+（苹果系统限制必须用户手势触发授权）：首次轻触屏幕任意位置即自动弹出授权并开启
+    // 1) 所有支持 DeviceMotionEvent 的设备先默认直接开启监听（Android/安卓微信/Chrome 毫秒级即刻生效，无需任何点击！）
+    // 2) 若浏览器实现了 requestPermission（如 iOS 13+），且尚未收到真实传感器读数，则在首次轻触屏幕任意位置时自动补触发系统授权
     (function initDefaultGravity() {
       if (typeof DeviceMotionEvent === 'undefined') {
         btnGravity.setAttribute('aria-pressed', 'false');
         btnGravity.textContent = '📱 重力: 关';
         return;
       }
+      // 直接默认开启监听与「重力: 开」状态
+      activateDeviceSensor({ silent: true, waitRealEvent: true });
+
       if (typeof DeviceMotionEvent.requestPermission === 'function') {
-        // iOS：先显示待唤醒状态，首次轻触屏幕任意位置自动触发系统授权弹窗并开启
-        btnGravity.setAttribute('aria-pressed', 'false');
-        btnGravity.textContent = '📱 轻触开重力';
-        let iosAutoTried = false;
+        let permRequested = false;
         const onFirstGesture = async (ev) => {
-          if (iosAutoTried) return;
+          if (permRequested || sensorHasRealData || userManuallyDisabledSensor || !physicsState.sensorActive) return;
           if (ev.target && ev.target.closest && ev.target.closest('#btn-gravity')) return;
-          iosAutoTried = true;
+          permRequested = true;
           window.removeEventListener('touchend', onFirstGesture, true);
           window.removeEventListener('click', onFirstGesture, true);
-          if (userManuallyDisabledSensor || physicsState.sensorActive) return;
-          await requestAndEnableGravity({ silent: false });
+          try {
+            const perm = await DeviceMotionEvent.requestPermission();
+            if (perm === 'granted') {
+              activateDeviceSensor({ silent: true, waitRealEvent: true });
+            } else {
+              disableDeviceSensor();
+            }
+          } catch (_) {
+            // 桌面端或非 HTTPS 环境下忽略静默补授权错误，保持默认飘雪不打扰
+          }
         };
         window.addEventListener('touchend', onFirstGesture, { capture: true, passive: true });
         window.addEventListener('click', onFirstGesture, { capture: true });
-      } else {
-        // Android / 支持自动监听的设备：直接默认开启！
-        activateDeviceSensor({ silent: true, waitRealEvent: true });
       }
     })();
 
