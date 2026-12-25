@@ -314,13 +314,13 @@
     <div class="action-bar">
       <button class="pill-btn" id="btn-shake" type="button" title="摇晃雪景球让雪花漫天飞舞">❄️ 摇一摇下雪</button>
       <button class="pill-btn" id="btn-flip" type="button" aria-pressed="false" title="倒转雪球让雪花向球顶汇聚，再翻正即可飘雪">🔄 倒置雪球</button>
-      <button class="pill-btn" id="btn-gravity" type="button" aria-pressed="false" title="开启手机重力感应，倒转手机自动聚雪/翻正下雪">📱 手机重力</button>
+      <button class="pill-btn" id="btn-gravity" type="button" aria-pressed="true" title="开启或关闭手机重力感应，倒转手机自动聚雪/翻正下雪">📱 重力: 开</button>
       <button class="pill-btn" id="btn-snow-toggle" type="button" aria-pressed="true" title="开启或关闭雪花">✨ 飘雪: 开</button>
       <button class="pill-btn" id="btn-flock" type="button" aria-pressed="true" title="一键实时对比植绒质感与无植绒磨砂质感">🧸 植绒: 开</button>
       <button class="pill-btn" id="btn-glass" type="button" aria-pressed="true" title="显示或隐藏透明水晶球罩">🔮 玻璃罩</button>
     </div>
 
-    <div class="hint-line">单指拖动 360° 旋转 · 双指缩放 · 开启手机重力可倒转下雪</div>
+    <div class="hint-line">单指拖动 360° 旋转 · 双指缩放 · 倒转手机可聚雪下雪</div>
   </nav>
 
   <script type="module">
@@ -1281,8 +1281,10 @@
       showToast(showGlass ? '🔮 已显示水晶玻璃罩' : '👀 已隐藏玻璃罩，可拉近细看植绒细节', 2000);
     });
 
-    // 真实手机重力感应（支持 iOS 13+ requestPermission & Android DeviceMotionEvent，并自动校准 iOS/Android Y 轴符号差异！）
-    let gravityYSign = null; // 首次开启正拿手机时自动探测：iOS 正拿 ag.y≈-9.8 -> +1；Android 正拿 ag.y≈+9.8 -> -1
+    // 真实手机重力感应（默认自动开启！支持 iOS 13+ 首次轻触自动授权 & Android 自动开启，并自动校准 iOS/Android Y 轴符号差异）
+    let gravityYSign = null; // 首次正拿手机时自动探测：iOS 正拿 ag.y≈-9.8 -> +1；Android 正拿 ag.y≈+9.8 -> -1
+    let sensorHasRealData = false;
+    let userManuallyDisabledSensor = false;
 
     function handleDeviceMotion(e) {
       const ag = e.accelerationIncludingGravity;
@@ -1291,7 +1293,14 @@
       const gxRaw = ag.x || 0;
       const gyRaw = ag.y || 0;
       const gzRaw = ag.z || 0;
-      const mag = Math.sqrt(gxRaw * gxRaw + gyRaw * gyRaw + gzRaw * gzRaw) || 9.8;
+      const mag = Math.sqrt(gxRaw * gxRaw + gyRaw * gyRaw + gzRaw * gzRaw);
+      if (mag < 0.5) return; // 过滤无真实加速度硬件的桌面端空读数
+
+      if (!sensorHasRealData) {
+        sensorHasRealData = true;
+        // 确认收到真实手机重力读数后，切换为真实雪景球沉降物理（电脑无传感器则保持温柔持续飘雪）
+        physicsState.continuousFall = false;
+      }
 
       // 自动校准正拿方向，保证 iOS 和 Android 竖屏正拿时 ny≈-1（下雪），倒置时 ny≈+1（雪花向球顶汇聚）
       if (gravityYSign === null && Math.abs(gyRaw) > 3.5) {
@@ -1334,54 +1343,106 @@
     function disableDeviceSensor() {
       window.removeEventListener('devicemotion', handleDeviceMotion);
       physicsState.sensorActive = false;
+      sensorHasRealData = false;
       btnGravity.setAttribute('aria-pressed', 'false');
-      btnGravity.textContent = '📱 手机重力';
+      btnGravity.textContent = '📱 重力: 关';
       physicsState.targetGravity.set(0, -1, 0);
       physicsState.continuousFall = true;
     }
 
-    btnGravity.addEventListener('click', async () => {
-      if (physicsState.sensorActive) {
-        disableDeviceSensor();
-        showToast('已关闭手机重力感应，恢复默认温柔飘雪', 2000);
-        return;
-      }
-
-      if (typeof DeviceMotionEvent === 'undefined') {
-        showToast('当前设备不支持重力传感器，可点「倒置雪球」或「摇一摇」体验！', 3000);
-        return;
-      }
-
-      // iOS 13+ 必须由用户点击触发权限弹窗
-      if (typeof DeviceMotionEvent.requestPermission === 'function') {
-        try {
-          const perm = await DeviceMotionEvent.requestPermission();
-          if (perm !== 'granted') {
-            showToast('未获得传感器权限，可点「倒置雪球」按钮体验！', 2800);
-            return;
-          }
-        } catch (err) {
-          showToast('需通过 HTTPS 网址打开才可启用手机重力感应（或点「倒置雪球」体验）', 3400);
-          return;
-        }
-      }
-
+    function activateDeviceSensor({ silent = false, waitRealEvent = false } = {}) {
       physicsState.manualInverted = false;
       btnFlip.setAttribute('aria-pressed', 'false');
       btnFlip.textContent = '🔄 倒置雪球';
       physicsState.sensorActive = true;
-      physicsState.continuousFall = false;
-      gravityYSign = null; // 每次开启按当前正拿姿态自动校准 iOS / Android 重力方向
+      sensorHasRealData = false;
+      physicsState.continuousFall = waitRealEvent; // 自动启动时等真实传感器读数到达再切入沉降物理，兼顾电脑端体验
+      gravityYSign = null;
       if (!physicsState.snowEnabled) {
         physicsState.snowEnabled = true;
         snowPoints.visible = true;
         updateSnowButtonUI();
       }
+      window.removeEventListener('devicemotion', handleDeviceMotion);
       window.addEventListener('devicemotion', handleDeviceMotion);
       btnGravity.setAttribute('aria-pressed', 'true');
       btnGravity.textContent = '📱 重力: 开';
-      showToast('📱 重力感应已开启！倒转手机聚雪、翻正下雪、摇一摇大雪！', 3400);
+      if (!silent) {
+        showToast('📱 重力感应已开启！倒转手机聚雪、翻正下雪、摇一摇大雪！', 3400);
+      }
+    }
+
+    async function requestAndEnableGravity({ silent = false } = {}) {
+      if (typeof DeviceMotionEvent === 'undefined') {
+        btnGravity.setAttribute('aria-pressed', 'false');
+        btnGravity.textContent = '📱 重力: 关';
+        if (!silent) showToast('当前设备不支持重力传感器，可点「倒置雪球」或「摇一摇」体验！', 3000);
+        return false;
+      }
+
+      // iOS 13+ 必须由用户首次点击/触摸触发系统权限弹窗
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        try {
+          const perm = await DeviceMotionEvent.requestPermission();
+          if (perm !== 'granted') {
+            btnGravity.setAttribute('aria-pressed', 'false');
+            btnGravity.textContent = '📱 重力: 关';
+            if (!silent) showToast('未获得传感器权限，可点「倒置雪球」按钮体验！', 2800);
+            return false;
+          }
+        } catch (err) {
+          btnGravity.setAttribute('aria-pressed', 'false');
+          btnGravity.textContent = '📱 重力: 关';
+          if (!silent) showToast('需通过 HTTPS 网址打开才可启用手机重力感应（或点「倒置雪球」体验）', 3400);
+          return false;
+        }
+      }
+
+      activateDeviceSensor({ silent, waitRealEvent: silent });
+      return true;
+    }
+
+    btnGravity.addEventListener('click', async () => {
+      if (physicsState.sensorActive) {
+        userManuallyDisabledSensor = true;
+        disableDeviceSensor();
+        showToast('已关闭手机重力感应，恢复默认温柔飘雪', 2000);
+        return;
+      }
+      userManuallyDisabledSensor = false;
+      await requestAndEnableGravity({ silent: false });
     });
+
+    // 默认开启手机重力：
+    // - Android 及无需弹窗设备：页面打开即自动静默开启重力感应
+    // - iOS 13+（苹果系统限制必须用户手势触发授权）：首次轻触屏幕任意位置即自动弹出授权并开启
+    (function initDefaultGravity() {
+      if (typeof DeviceMotionEvent === 'undefined') {
+        btnGravity.setAttribute('aria-pressed', 'false');
+        btnGravity.textContent = '📱 重力: 关';
+        return;
+      }
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        // iOS：先显示待唤醒状态，首次轻触屏幕任意位置自动触发系统授权弹窗并开启
+        btnGravity.setAttribute('aria-pressed', 'false');
+        btnGravity.textContent = '📱 轻触开重力';
+        let iosAutoTried = false;
+        const onFirstGesture = async (ev) => {
+          if (iosAutoTried) return;
+          if (ev.target && ev.target.closest && ev.target.closest('#btn-gravity')) return;
+          iosAutoTried = true;
+          window.removeEventListener('touchend', onFirstGesture, true);
+          window.removeEventListener('click', onFirstGesture, true);
+          if (userManuallyDisabledSensor || physicsState.sensorActive) return;
+          await requestAndEnableGravity({ silent: false });
+        };
+        window.addEventListener('touchend', onFirstGesture, { capture: true, passive: true });
+        window.addEventListener('click', onFirstGesture, { capture: true });
+      } else {
+        // Android / 支持自动监听的设备：直接默认开启！
+        activateDeviceSensor({ silent: true, waitRealEvent: true });
+      }
+    })();
 
     // =========================================================================
     // 6. 主动画循环（圣诞灯串呼吸 + 小爱心微漂 + 摇晃弹性 + 雪球物理）
