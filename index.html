@@ -366,6 +366,88 @@
       }
     }
 
+    /* 手机横屏紧凑适配（单行底部极简栏 + 左上角标题，确保星顶、角色与底座铭牌均无遮挡） */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .header {
+        top: calc(10px + env(safe-area-inset-top));
+        left: calc(14px + env(safe-area-inset-left));
+        transform: none;
+        text-align: left;
+      }
+      .title-zf {
+        font-size: 16px;
+        letter-spacing: 0.18em;
+      }
+      .subtitle {
+        font-size: 9px;
+        margin-top: 2px;
+      }
+      .fs-btn {
+        top: calc(10px + env(safe-area-inset-top));
+        right: calc(12px + env(safe-area-inset-right));
+        padding: 5px 10px;
+        font-size: 11px;
+      }
+      .toast {
+        top: calc(10px + env(safe-area-inset-top));
+        font-size: 11.5px;
+        padding: 5px 12px;
+      }
+      .controls-wrap {
+        bottom: calc(6px + env(safe-area-inset-bottom));
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 5px 6px;
+        padding: 0 10px;
+      }
+      .mode-switch {
+        padding: 2px;
+        gap: 2px;
+      }
+      .seg-btn {
+        font-size: 11px;
+        padding: 4px 10px;
+      }
+      .action-bar {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 4px;
+        max-width: none;
+        width: auto;
+      }
+      .pill-btn {
+        font-size: 10.5px;
+        padding: 5px 8px;
+        gap: 3px;
+        white-space: nowrap;
+      }
+      .snow-slider-pill {
+        width: auto;
+        max-width: 175px;
+        padding: 4px 10px;
+        gap: 6px;
+      }
+      .snow-slider-label {
+        font-size: 10.5px;
+      }
+      .snow-range {
+        width: 72px;
+      }
+      .snow-range::-webkit-slider-thumb {
+        width: 14px;
+        height: 14px;
+      }
+      .snow-slider-val {
+        font-size: 10.5px;
+        min-width: 28px;
+      }
+      .hint-line {
+        display: none;
+      }
+    }
+
     /* 加载遮罩 */
     #loading {
       position: fixed;
@@ -472,12 +554,16 @@
     function getIdealCameraDistance() {
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
       const shortScreen = window.innerHeight < 740;
-      // 适配全新 R=184mm 奶油童话雪景球 + 铭牌胡桃木底座 + 底部无级雪量控制栏，保证大小屏构图均舒展无遮挡
+      const mobileLandscape = window.innerHeight < 500 && aspect >= 1.2;
+      // 适配全新 R=184mm 奶油童话雪景球 + 铭牌胡桃木底座 + 底部无级雪量控制栏，保证竖屏、横屏与桌面均舒展无遮挡
+      if (mobileLandscape) return 1.06;
       if (aspect < 0.62) return Math.max(shortScreen ? 1.32 : 1.24, 0.618/aspect);
       if (aspect < 0.80) return shortScreen ? 1.22 : 1.12;
       return aspect < 1.1 ? 1.08 : 1.038;
     }
     function getIdealTargetY() {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      if (window.innerHeight < 500 && aspect >= 1.2) return 0.168;
       return window.innerHeight < 740 ? 0.148 : 0.158;
     }
     camera.position.set(0.0, 0.287, getIdealCameraDistance());
