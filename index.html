@@ -1430,14 +1430,22 @@
         }
 
         // 4) 胖白兔、小橙狐狸与 B 版递礼盒小手：统一接入无接缝 3D 植绒开关！
-        const isRabbit = name.includes('MochiRabbit') || name.includes('Rabbit');
-        const isFox = name.includes('OrangeFox') || name.includes('Fox');
+        // 注意：当 GLB 节点含多材质槽（如礼物版 OrangeFox_Mesh_0）时，GLTFLoader 会拆成子网格 Mesh_0.003_1/_2，
+        // 必须同时匹配自身名、父节点名与材质名，避免小狐狸本体漏接入植绒材质！
+        const parentName = (obj.parent && obj.parent.name) ? obj.parent.name : '';
+        const matNames = Array.isArray(mat)
+          ? mat.map((m) => (m && m.name) || '').join(' ')
+          : ((mat && mat.name) || '');
+        const fullTag = `${name} ${parentName} ${matNames}`;
+        const isRabbit = fullTag.includes('MochiRabbit') || fullTag.includes('Rabbit');
+        const isFox = fullTag.includes('OrangeFox') || fullTag.includes('Fox');
         if ((isRabbit || isFox) && mat) {
           const mats = Array.isArray(mat) ? mat : [mat];
           const upgraded = mats.map((m) => {
             const animalMat = new THREE.MeshPhysicalMaterial({
               map: m.map || null,
               color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+              vertexColors: Boolean(m.vertexColors),
               roughness: flockEnabled ? 0.95 : 0.44,
               metalness: 0.0,
               reflectivity: flockEnabled ? 0.04 : 0.34,
