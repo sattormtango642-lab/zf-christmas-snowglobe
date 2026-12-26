@@ -248,6 +248,81 @@
       color: #ffebb8;
     }
 
+    /* 无级雪量调节滑杆胶囊（香槟金渐变进度条 + 防误触 3D 旋转隔离） */
+    .snow-slider-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 360px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .snow-slider-label {
+      font-size: 12px;
+      color: var(--text-main);
+      white-space: nowrap;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .snow-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(245, 211, 136, 0.92) var(--val, 60%), rgba(255, 255, 255, 0.20) var(--val, 60%));
+      outline: none;
+      cursor: pointer;
+    }
+
+    .snow-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fff4dc 58%, #e4be73 100%);
+      border: 1.5px solid rgba(255, 248, 232, 0.95);
+      box-shadow: 0 0 10px rgba(245, 211, 136, 0.72), 0 2px 5px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    .snow-range::-webkit-slider-thumb:active {
+      transform: scale(1.16);
+    }
+
+    .snow-range::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fff4dc 58%, #e4be73 100%);
+      border: 1.5px solid rgba(255, 248, 232, 0.95);
+      box-shadow: 0 0 10px rgba(245, 211, 136, 0.72), 0 2px 5px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    .snow-slider-val {
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: #ffebb8;
+      min-width: 34px;
+      text-align: right;
+      user-select: none;
+    }
+
     .hint-line {
       font-size: 11px;
       color: rgba(255, 244, 224, 0.52);
@@ -278,6 +353,13 @@
         font-size: 11.5px;
         padding: 7px 6px;
         white-space: nowrap;
+      }
+      .snow-slider-pill {
+        padding: 5px 12px;
+        gap: 8px;
+      }
+      .snow-slider-label {
+        font-size: 11.5px;
       }
       .hint-line {
         font-size: 10.5px;
@@ -365,6 +447,12 @@
       <button class="pill-btn" id="btn-glass" type="button" aria-pressed="true" title="显示或隐藏透明水晶球罩">🔮 玻璃罩</button>
     </div>
 
+    <div class="snow-slider-pill" id="snow-slider-pill" aria-label="雪量无级调节">
+      <span class="snow-slider-label">❄️ 雪量</span>
+      <input class="snow-range" id="snow-amount-slider" type="range" min="0" max="100" step="1" value="60" style="--val: 60%" aria-label="调节雪花数量与大小" />
+      <span class="snow-slider-val" id="snow-amount-val">60%</span>
+    </div>
+
     <div class="hint-line">单指拖动 360° 旋转 · 双指缩放 · 倒转手机可聚雪下雪</div>
   </nav>
 
@@ -383,10 +471,16 @@
     const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.02, 20);
     function getIdealCameraDistance() {
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      // 适配全新 R=184mm 奶油童话雪景球 + 铭牌胡桃木底座，保证手机与电脑端构图舒展平衡
-      return aspect < 0.62 ? 1.24 : (aspect < 0.80 ? 1.12 : (aspect < 1.1 ? 1.02 : 0.96));
+      const shortScreen = window.innerHeight < 740;
+      // 适配全新 R=184mm 奶油童话雪景球 + 铭牌胡桃木底座 + 底部无级雪量控制栏，保证大小屏构图均舒展无遮挡
+      if (aspect < 0.62) return shortScreen ? 1.32 : 1.24;
+      if (aspect < 0.80) return shortScreen ? 1.22 : 1.12;
+      return aspect < 1.1 ? 1.04 : 0.96;
     }
-    camera.position.set(0.0, 0.245, getIdealCameraDistance());
+    function getIdealTargetY() {
+      return window.innerHeight < 740 ? 0.152 : 0.180;
+    }
+    camera.position.set(0.0, 0.240, getIdealCameraDistance());
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -459,7 +553,7 @@
 
     // 控制器
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0.0, 0.192, 0.0);
+    controls.target.set(0.0, getIdealTargetY(), 0.0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
@@ -658,17 +752,18 @@
     scene.add(bgStars);
 
     // =========================================================================
-    // 3. 细腻三层雪景球物理系统（70% 梦幻微雪粉 + 25% 轻盈雪粒 + 5% 晶莹六角雪花点缀）
+    // 3. 细腻三层雪景球物理系统（支持 0%~100% 无级调节，最高 1200 片零卡顿渲染！）
     //    精准贴合全新 R=0.184m 水晶球内腔与奶油雪地高度，静止渐落、摇晃漫天飞舞！
     // =========================================================================
     const GLOBE_CENTER = new THREE.Vector3(0.0, 0.202, 0.0);
     const GLOBE_R = 0.173;
     const LAWN_FLOOR_Y = 0.092;
 
-    const CRYSTAL_COUNT = 22;   // 5%  精致镂空六角冰晶雪花
-    const TUFT_COUNT = 96;      // 25% 清透轻盈雪粒
-    const POWDER_COUNT = 260;   // 70% 细腻若隐若现微雪粉
+    const CRYSTAL_COUNT = 96;   // 8%  精致镂空六角冰晶雪花
+    const TUFT_COUNT = 360;     // 30% 饱满清透柔光雪粒
+    const POWDER_COUNT = 744;   // 62% 细腻梦幻微雪粉
     const SNOW_COUNT = CRYSTAL_COUNT + TUFT_COUNT + POWDER_COUNT;
+    const DEFAULT_SNOW_PCT = 60; // 默认 60%（约 720 片，比初版更丰盈灵动；可无级拉满至 1200 片鹅毛大雪！）
 
     const snowLayers = [
       { count: CRYSTAL_COUNT, pos: new Float32Array(CRYSTAL_COUNT * 3), size: new Float32Array(CRYSTAL_COUNT), spin: new Float32Array(CRYSTAL_COUNT * 2), geo: null },
@@ -701,15 +796,15 @@
         layer.pos[j * 3 + 1] = y;
         layer.pos[j * 3 + 2] = z;
         if (li === 0) {
-          layer.size[j] = 0.0125 + Math.random() * 0.0068;
+          layer.size[j] = 0.0145 + Math.random() * 0.0085;
           layer.spin[j * 2] = Math.random() * Math.PI * 2;
           layer.spin[j * 2 + 1] = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.65);
         } else if (li === 1) {
-          layer.size[j] = 0.0062 + Math.random() * 0.0046;
+          layer.size[j] = 0.0080 + Math.random() * 0.0058;
           layer.spin[j * 2] = Math.random() * Math.PI * 2;
           layer.spin[j * 2 + 1] = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.55);
         } else {
-          layer.size[j] = 0.0028 + Math.random() * 0.0032;
+          layer.size[j] = 0.0038 + Math.random() * 0.0040;
           layer.spin[j * 2] = Math.random() * Math.PI * 2;
           layer.spin[j * 2 + 1] = (Math.random() < 0.5 ? -1 : 1) * 0.2;
         }
@@ -741,8 +836,9 @@
 
     const snowUniformTime = { value: 0 };
     const snowUniformScale = { value: window.innerHeight * Math.min(window.devicePixelRatio, 2) * 0.85 };
+    const snowUniformSizeMult = { value: 1.0 };
 
-    function createSnowFlakeShaderMaterial(tex, baseOpacity, tintHex, maxPx = 22.0) {
+    function createSnowFlakeShaderMaterial(tex, baseOpacity, tintHex, maxPx = 25.0) {
       return new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -750,6 +846,7 @@
           uMap: { value: tex },
           uTime: snowUniformTime,
           uScale: snowUniformScale,
+          uSizeMult: snowUniformSizeMult,
           uOpacity: { value: baseOpacity },
           uColor: { value: new THREE.Color(tintHex) },
           uMaxPx: { value: maxPx },
@@ -759,6 +856,7 @@
           attribute vec2 aSpin;
           uniform float uTime;
           uniform float uScale;
+          uniform float uSizeMult;
           uniform float uMaxPx;
           varying float vAngle;
           varying float vFade;
@@ -766,7 +864,7 @@
             vAngle = aSpin.x + uTime * aSpin.y;
             vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
             float dist = max(-mvPos.z, 0.14);
-            gl_PointSize = clamp(aSize * uScale / dist, 1.8, uMaxPx);
+            gl_PointSize = clamp(aSize * uSizeMult * uScale / dist, 2.0, uMaxPx * uSizeMult);
             // 当雪花经过兔子和小狐狸正脸前方时极柔和淡化，不干扰表情观看；近镜头微虚化
             float nearFace = smoothstep(0.032, 0.105, length(position.xy - vec2(0.0, 0.145)));
             float faceFade = position.z > 0.025 ? mix(0.32, 1.0, nearFace) : 1.0;
@@ -799,9 +897,9 @@
     scene.add(snowGroup);
 
     const layerConfigs = [
-      { tex: flakeBigTex, opacity: 0.92, tint: 0xffffff, maxPx: 20.0 }, // 5% 精致镂空六角冰晶雪花
-      { tex: flakeMidTex, opacity: 0.78, tint: 0xf6faff, maxPx: 8.5  }, // 25% 清透轻盈雪粒
-      { tex: flakeMidTex, opacity: 0.58, tint: 0xeef5ff, maxPx: 4.8  }, // 70% 细腻微雪粉
+      { tex: flakeBigTex, opacity: 0.94, tint: 0xffffff, maxPx: 25.0 }, // 8% 精致镂空六角冰晶雪花
+      { tex: flakeMidTex, opacity: 0.82, tint: 0xf7fbff, maxPx: 11.5 }, // 30% 饱满清透雪粒
+      { tex: flakeMidTex, opacity: 0.64, tint: 0xf0f6ff, maxPx: 6.4  }, // 62% 细腻微雪粉
     ];
     snowLayers.forEach((layer, li) => {
       const geo = new THREE.BufferGeometry();
@@ -834,10 +932,8 @@
 
     // 摇晃雪景球：给三层雪花施加轻柔旋涡冲量 + 温柔点亮灯串和树上爱心
     function triggerShakeSnow(strength = 1.0) {
-      if (!physicsState.snowEnabled) {
-        physicsState.snowEnabled = true;
-        snowPoints.visible = true;
-        updateSnowButtonUI();
+      if (!physicsState.snowEnabled || snowAmountPct === 0) {
+        applySnowAmount(lastNonZeroSnowPct || DEFAULT_SNOW_PCT, true);
       }
       physicsState.shakeVisualTimer = 0.55;
       physicsState.shakeGlowBoost = 1.0;
@@ -1003,23 +1099,28 @@
     let showGlass = true;
     let flockEnabled = true;
 
-    // 收藏级手吹水晶玻璃罩着色器（正中 99% 清透零白雾 + 左上柔和弧形窗光 + 右侧细轮廓反射 + 极淡冰蓝厚壁折射边缘 + 底座接缝微折光）
+    // 收藏级双层厚壁手吹水晶玻璃罩着色器
+    // 外层 FrontSide：正中 98.5% 绝对清透零白雾 + 真实 4mm 厚壁双环折射轮廓（内壁亮线+折射暗槽+外壁清脆高光）
+    //              + 左上/右侧棚拍弧形柔光窗影 + 360° 旋转流动高光 + 底座雪地/黄铜接缝折光亮边
+    // 内层 BackSide：内缩 4.2mm 真实壁厚内腔反射，强化水晶球立体通透感且完全不遮挡雪花与角色！
     function createCrystalGlassMaterial() {
       return new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.FrontSide,
         uniforms: {
-          uLightDir1: { value: new THREE.Vector3(-0.52, 0.72, 0.62).normalize() },
-          uLightDir2: { value: new THREE.Vector3(0.72, 0.40, 0.50).normalize() },
-          uRimColor:  { value: new THREE.Color(0xd2ecff) },
-          uWarmTint:  { value: new THREE.Color(0xfff0d4) }
+          uLightDir1: { value: new THREE.Vector3(-0.82, 0.72, 0.18).normalize() },
+          uLightDir2: { value: new THREE.Vector3(0.84, 0.42, 0.22).normalize() },
+          uRimCool:   { value: new THREE.Color(0xe4effa) },
+          uRimWarm:   { value: new THREE.Color(0xfff4e0) }
         },
         vertexShader: `
           varying vec3 vWorldNormal;
           varying vec3 vWorldPos;
           varying vec3 vViewNormal;
+          varying vec3 vLocalPos;
           void main() {
+            vLocalPos = position;
             vec4 worldPos = modelMatrix * vec4(position, 1.0);
             vWorldPos = worldPos.xyz;
             vWorldNormal = normalize(mat3(modelMatrix) * normal);
@@ -1030,11 +1131,125 @@
         fragmentShader: `
           uniform vec3 uLightDir1;
           uniform vec3 uLightDir2;
-          uniform vec3 uRimColor;
-          uniform vec3 uWarmTint;
+          uniform vec3 uRimCool;
+          uniform vec3 uRimWarm;
           varying vec3 vWorldNormal;
           varying vec3 vWorldPos;
           varying vec3 vViewNormal;
+          varying vec3 vLocalPos;
+
+          float gauss(float d, float w) {
+            float q = d / w;
+            return exp(-q * q);
+          }
+
+          float angDiff(float a, float b) {
+            return atan(sin(a - b), cos(a - b));
+          }
+
+          void main() {
+            vec3 N = normalize(vWorldNormal);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 VN = normalize(vViewNormal);
+            float ndotv = clamp(dot(N, V), 0.0, 1.0);
+            // 真实屏幕投影径向比例 r ∈ [0, 1]：0 为球心正中，1 为玻璃外缘轮廓
+            float r = sqrt(max(0.0, 1.0 - ndotv * ndotv));
+            float ang = atan(VN.y, VN.x);
+            float aboveSeat = smoothstep(0.086, 0.118, vLocalPos.y);
+
+            // 1) 真实 4mm 手吹厚壁双环水晶边缘（中心 65% 半径近乎零雾感，纯透无色偏，角色毛绒绝对清晰！）
+            float outerVolume = pow(smoothstep(0.64, 0.992, r), 2.6) * 0.36;
+            // 内壁折射亮环（r≈0.928）+ 玻璃壁内全反射微暗槽（r≈0.960）+ 外壁清脆抛光轮廓（r≈0.988）
+            float innerMeniscus = gauss(r - 0.928, 0.021) * 0.38;
+            float outerEdge     = smoothstep(0.958, 0.996, r) * 0.72;
+            float wallGroove    = 1.0 - 0.36 * gauss(r - 0.960, 0.011);
+            // 两侧与顶部稍微偏亮，形成自然球体立体明暗
+            float sideWeight = 0.74 + 0.26 * (0.5 + 0.5 * sin(ang + 0.45));
+            float rimEnergy = (outerVolume * wallGroove + innerMeniscus + outerEdge) * sideWeight;
+
+            // 2) 左上棚拍主弧形柔光窗影（10:00~11:45 顺着球面弯曲渐隐，优雅灵动绝无死板白块！）
+            float dL = angDiff(ang, 2.30);
+            float envL = smoothstep(0.76, 0.12, abs(dL)) * aboveSeat;
+            float leftCore = envL * gauss(r - (0.872 + 0.036 * dL * dL), 0.022) * 0.70;
+            float leftSoft = smoothstep(0.88, 0.06, abs(dL)) * aboveSeat * gauss(r - 0.835, 0.064) * 0.22;
+            float leftSub  = smoothstep(0.46, 0.08, abs(angDiff(ang, 2.40))) * aboveSeat * gauss(r - 0.785, 0.014) * 0.14;
+
+            // 3) 右侧修长弯曲高光轮廓弧（1:00~3:20，与左侧柔光窗形成经典水晶球双侧立体光影！）
+            float dR = angDiff(ang, 0.48);
+            float envR = smoothstep(0.70, 0.10, abs(dR)) * aboveSeat;
+            float rightCore = envR * gauss(r - (0.902 + 0.028 * dR * dR), 0.018) * 0.62;
+            float rightSoft = smoothstep(0.82, 0.08, abs(dR)) * aboveSeat * gauss(r - 0.862, 0.048) * 0.17;
+
+            // 4) 顶部轻盈天光轮廓与 360° 旋转沿边缘流动的微高光（避免球心出现孤立圆点，手指转动时高光顺着玻璃曲率流动！）
+            float topCrown = smoothstep(0.72, 0.0, abs(angDiff(ang, 1.56))) * gauss(r - 0.918, 0.032) * 0.20;
+            vec3 H1 = normalize(uLightDir1 + V);
+            vec3 H2 = normalize(uLightDir2 + V);
+            float edgeSpecMask = smoothstep(0.68, 0.88, r);
+            float specSharp1 = pow(max(dot(N, H1), 0.0), 180.0) * 0.42 * edgeSpecMask;
+            float specGlide1 = pow(max(dot(N, H1), 0.0), 38.0) * 0.12 * edgeSpecMask;
+            float specSharp2 = pow(max(dot(N, H2), 0.0), 140.0) * 0.28 * edgeSpecMask;
+
+            // 5) 底座卡槽处雪地与香槟金环折光亮边（绑定局部坐标，倒置雪球时也牢牢贴合底座！）
+            float seatBand  = smoothstep(0.130, 0.086, vLocalPos.y);
+            float seatGlint = seatBand * (0.14 + 0.56 * smoothstep(0.50, 0.97, r));
+
+            // 微色散水晶着色：外壁纯净晶白带一丝冰蓝，内壁与下缘染一丝暖象牙雪光
+            vec3 edgeTint = mix(uRimCool, uRimWarm, smoothstep(0.0, 0.45, -VN.y) * 0.36 + innerMeniscus * 0.30);
+            vec3 color = edgeTint * rimEnergy
+                       + vec3(1.0, 0.995, 0.975) * (leftCore + leftSoft + leftSub + topCrown + specSharp1 + specGlide1)
+                       + vec3(0.94, 0.98, 1.0) * (rightCore + rightSoft + specSharp2)
+                       + vec3(1.0, 0.95, 0.86) * seatGlint;
+
+            float alpha = clamp(
+              0.008
+              + outerVolume * wallGroove * 0.46
+              + innerMeniscus * 0.56
+              + outerEdge * 0.72
+              + (leftCore + leftSoft + leftSub) * 0.86
+              + (rightCore + rightSoft) * 0.80
+              + topCrown * 0.62
+              + specSharp1 * 0.72 + specGlide1 * 0.45 + specSharp2 * 0.45
+              + seatGlint * 0.56,
+              0.0, 0.88
+            );
+            gl_FragColor = vec4(color, alpha);
+          }
+        `
+      });
+    }
+
+    // 内层 BackSide 水晶壁：沿法线内缩 4.2mm，呈现透过球体看到的背面玻璃内壁冷光与雪地反光厚度
+    function createInnerCrystalGlassMaterial() {
+      return new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.BackSide,
+        uniforms: {
+          uInnerCool: { value: new THREE.Color(0xcadbed) },
+          uInnerWarm: { value: new THREE.Color(0xfff0d8) }
+        },
+        vertexShader: `
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
+          varying vec3 vViewNormal;
+          varying vec3 vLocalPos;
+          void main() {
+            vec3 insetPos = position - normalize(normal) * 0.0042;
+            vLocalPos = insetPos;
+            vec4 worldPos = modelMatrix * vec4(insetPos, 1.0);
+            vWorldPos = worldPos.xyz;
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            vViewNormal = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uInnerCool;
+          uniform vec3 uInnerWarm;
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
+          varying vec3 vViewNormal;
+          varying vec3 vLocalPos;
 
           float gauss(float d, float w) {
             float q = d / w;
@@ -1044,64 +1259,43 @@
           void main() {
             vec3 N = normalize(vWorldNormal);
             vec3 V = normalize(cameraPosition - vWorldPos);
-            vec3 VN = normalize(vViewNormal);
-            float ndotv = clamp(dot(N, V), 0.0, 1.0);
-            float inc = 1.0 - ndotv;
+            float ndotv = clamp(dot(-N, V), 0.0, 1.0);
+            float r = sqrt(max(0.0, 1.0 - ndotv * ndotv));
+            // 仅在最外圈 22% 边缘浮现厚壁内腔折射光带，中心完全隐形（绝不让背景发灰！）
+            float cavityRim = pow(smoothstep(0.76, 0.995, r), 2.2) * 0.27;
+            float doubleWallGlow = gauss(r - 0.935, 0.030) * 0.20;
+            float snowBounce = smoothstep(0.18, 0.088, vLocalPos.y) * smoothstep(0.72, 0.98, r) * 0.26;
 
-            // 1) 极淡冰蓝厚壁菲涅尔与二次细折光内环（中心绝对通透！）
-            float fresnel = pow(inc, 3.6);
-            float thinRim = pow(inc, 7.2);
-            float innerRing = gauss(inc - 0.78, 0.045) * 0.14;
-
-            // 2) 左上柔和弧形窗户反光 + 右侧更细更弱的轮廓反射（视角跟随，绝无惨白死方框！）
-            float ang = atan(VN.y, VN.x);
-            float leftArc  = gauss(ang - 2.38, 0.34) * gauss(inc - 0.44, 0.055) * 0.34;
-            float leftArc2 = gauss(ang - 2.40, 0.28) * gauss(inc - 0.51, 0.018) * 0.26;
-            float rightArc = gauss(ang - 0.34, 0.30) * gauss(inc - 0.62, 0.028) * 0.22;
-
-            // 3) 清脆玻璃高光 + 与底座金环接触处细微折光亮边
-            vec3 H1 = normalize(uLightDir1 + V);
-            vec3 H2 = normalize(uLightDir2 + V);
-            float specSharp = pow(max(dot(N, H1), 0.0), 280.0) * 0.68;
-            float specSub   = pow(max(dot(N, H2), 0.0), 150.0) * 0.22;
-            float seatGlint = smoothstep(0.105, 0.078, vWorldPos.y) * (0.20 + fresnel * 0.45);
-
-            vec3 rimCol = mix(uRimColor, uWarmTint, smoothstep(-0.2, 0.65, N.y) * 0.28);
-            vec3 color = rimCol * (fresnel * 0.52 + thinRim * 0.55 + innerRing)
-                       + vec3(1.0, 0.985, 0.94) * (leftArc + leftArc2 + specSharp)
-                       + vec3(0.84, 0.94, 1.0) * (rightArc + specSub)
-                       + vec3(0.95, 0.92, 0.86) * seatGlint;
-
-            float alpha = clamp(
-              0.008 + fresnel * 0.38 + thinRim * 0.28 + innerRing * 0.6
-              + (leftArc + leftArc2) * 0.85 + rightArc * 0.72
-              + specSharp * 0.8 + specSub * 0.45 + seatGlint * 0.45,
-              0.0, 0.86
-            );
-            gl_FragColor = vec4(color, alpha);
+            vec3 col = mix(uInnerCool, uInnerWarm, snowBounce * 1.4);
+            float alpha = clamp(cavityRim + doubleWallGlow + snowBounce * 0.60, 0.0, 0.40);
+            if (alpha < 0.008) discard;
+            gl_FragColor = vec4(col, alpha);
           }
         `
       });
     }
 
     const sharedCrystalGlassMat = createCrystalGlassMaterial();
+    const sharedInnerCrystalGlassMat = createInnerCrystalGlassMaterial();
 
     function enhanceLoadedModel(root, key) {
       const refs = animatedRefs[key];
       let starMesh = null;
       let bulbCoords = [];
       const bulbMats = [];
+      const glassMeshes = [];
 
       root.traverse((obj) => {
         if (!obj.isMesh) return;
         const name = obj.name || '';
         const mat = obj.material;
 
-        // 1) 清透手吹水晶玻璃罩
+        // 1) 清透双层厚壁手吹水晶玻璃罩（先收集，遍历结束后再挂载内壁，避免 traverse 递归！）
         if (name.includes('GlassDome') || (mat && mat.name && mat.name.includes('GlassDome'))) {
           obj.material = sharedCrystalGlassMat;
           obj.renderOrder = 5;
           obj.visible = showGlass;
+          glassMeshes.push(obj);
           refs.glass = obj;
           return;
         }
@@ -1169,6 +1363,18 @@
           obj.material = Array.isArray(mat) ? upgraded : upgraded[0];
         }
       });
+
+      // 为收集到的水晶玻璃罩挂载内缩 4.2mm 的 BackSide 内腔厚壁层（父级 visible 控制双层联动显隐）
+      for (let gi = 0; gi < glassMeshes.length; gi++) {
+        const gObj = glassMeshes[gi];
+        if (!gObj.userData._hasInnerShell) {
+          const innerShell = new THREE.Mesh(gObj.geometry, sharedInnerCrystalGlassMat);
+          innerShell.name = 'InnerCrystalWall';
+          innerShell.renderOrder = 1;
+          gObj.add(innerShell);
+          gObj.userData._hasInnerShell = true;
+        }
+      }
 
       // 为 55 颗暖香槟金小灯珠挂上细腻克制的星芒闪烁光晕（光晕克制不刺眼，绝不喧宾夺主！）
       root.updateMatrixWorld(true);
@@ -1323,6 +1529,48 @@
     const btnFlock = document.getElementById('btn-flock');
     const btnGlass = document.getElementById('btn-glass');
     const btnFullscreen = document.getElementById('btn-fullscreen');
+    const snowSliderPill = document.getElementById('snow-slider-pill');
+    const snowAmountSlider = document.getElementById('snow-amount-slider');
+    const snowAmountVal = document.getElementById('snow-amount-val');
+
+    // 无级雪量实时控制（0%~100% 同步控制三层雪花绘制数量 0→1200 与颗粒饱满度 0.88x→1.20x，零卡顿！）
+    let snowAmountPct = DEFAULT_SNOW_PCT;
+    let lastNonZeroSnowPct = DEFAULT_SNOW_PCT;
+
+    function applySnowAmount(pct, syncEnabled = true) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      snowAmountPct = clamped;
+      if (clamped > 0) lastNonZeroSnowPct = clamped;
+      const ratio = clamped / 100;
+      for (let li = 0; li < snowLayers.length; li++) {
+        const layer = snowLayers[li];
+        const activeCount = clamped === 0 ? 0 : Math.max(1, Math.round(layer.count * ratio));
+        layer.geo.setDrawRange(0, activeCount);
+      }
+      // 随雪量小幅联动雪花饱满度：小雪轻柔细腻，大雪更显丰盈鹅毛感
+      snowUniformSizeMult.value = 0.88 + ratio * 0.32;
+      snowAmountSlider.value = String(clamped);
+      snowAmountSlider.style.setProperty('--val', `${clamped}%`);
+      snowAmountVal.textContent = `${clamped}%`;
+      if (syncEnabled) {
+        physicsState.snowEnabled = clamped > 0;
+        snowPoints.visible = physicsState.snowEnabled;
+        if (physicsState.snowEnabled && !physicsState.sensorActive && !physicsState.manualInverted) {
+          physicsState.continuousFall = true;
+        }
+        updateSnowButtonUI();
+      }
+    }
+
+    // 防止在滑杆上拖拽时意外触发 3D 视角旋转或首次手势干扰
+    ['pointerdown', 'touchstart', 'mousedown'].forEach((evt) => {
+      snowSliderPill.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
+    });
+    snowAmountSlider.addEventListener('input', (e) => {
+      applySnowAmount(Number(e.target.value), true);
+    });
+    // 初始化默认 60% 丰盈雪量
+    applySnowAmount(DEFAULT_SNOW_PCT, false);
 
     // =========================================================================
     // 5.1 纯净全屏拍照模式（隐藏底部全部按钮 + 自动隐身退出键，100% 干净截图！）
@@ -1467,10 +1715,9 @@
       }
       physicsState.manualInverted = !physicsState.manualInverted;
       physicsState.continuousFall = false; // 进入真实物理模式，倒置聚顶、翻正缓缓下雪落定！
-      if (!physicsState.snowEnabled) {
-        physicsState.snowEnabled = true;
-        snowPoints.visible = true;
-        updateSnowButtonUI();
+      if (!physicsState.snowEnabled || snowAmountPct === 0) {
+        applySnowAmount(lastNonZeroSnowPct || DEFAULT_SNOW_PCT, true);
+        physicsState.continuousFall = false;
       }
       btnFlip.setAttribute('aria-pressed', String(physicsState.manualInverted));
       if (physicsState.manualInverted) {
@@ -1502,13 +1749,15 @@
     }
 
     btnSnowToggle.addEventListener('click', () => {
-      physicsState.snowEnabled = !physicsState.snowEnabled;
-      snowPoints.visible = physicsState.snowEnabled;
-      if (physicsState.snowEnabled && !physicsState.sensorActive && !physicsState.manualInverted) {
-        physicsState.continuousFall = true;
+      if (physicsState.snowEnabled && snowAmountPct > 0) {
+        physicsState.snowEnabled = false;
+        snowPoints.visible = false;
+        updateSnowButtonUI();
+        showToast('🌙 已关闭飘雪', 1600);
+      } else {
+        applySnowAmount(lastNonZeroSnowPct || DEFAULT_SNOW_PCT, true);
+        showToast(`✨ 已开启雪景球飘雪（雪量 ${snowAmountPct}%）`, 1600);
       }
-      updateSnowButtonUI();
-      showToast(physicsState.snowEnabled ? '✨ 已开启雪景球飘雪' : '🌙 已关闭飘雪', 1600);
     });
 
     btnGlass.addEventListener('click', () => {
@@ -1602,10 +1851,9 @@
       sensorHasRealData = false;
       physicsState.continuousFall = waitRealEvent; // 自动启动时等真实传感器读数到达再切入沉降物理，兼顾电脑端体验
       gravityYSign = null;
-      if (!physicsState.snowEnabled) {
-        physicsState.snowEnabled = true;
-        snowPoints.visible = true;
-        updateSnowButtonUI();
+      if (!physicsState.snowEnabled || snowAmountPct === 0) {
+        applySnowAmount(lastNonZeroSnowPct || DEFAULT_SNOW_PCT, true);
+        physicsState.continuousFall = false;
       }
       window.removeEventListener('devicemotion', handleDeviceMotion);
       window.addEventListener('devicemotion', handleDeviceMotion);
@@ -1673,7 +1921,7 @@
         let permRequested = false;
         const onFirstGesture = async (ev) => {
           if (permRequested || sensorHasRealData || userManuallyDisabledSensor || physicsState.manualInverted || !physicsState.sensorActive) return;
-          if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+          if (ev.target && ev.target.closest && ev.target.closest('button, input, .snow-slider-pill')) return;
           permRequested = true;
           window.removeEventListener('touchend', onFirstGesture, true);
           window.removeEventListener('click', onFirstGesture, true);
