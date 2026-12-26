@@ -163,7 +163,7 @@
     }
 
     /* 纯净全屏拍照模式：隐藏底部全部控件，按钮自动隐身，方便 100% 无遮挡截图/录屏 */
-    body.clean-fullscreen .controls-wrap {
+    body.clean-fullscreen .header, body.clean-fullscreen .toast, body.clean-fullscreen .controls-wrap {
       opacity: 0;
       transform: translateY(20px);
       pointer-events: none;
@@ -473,14 +473,14 @@
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
       const shortScreen = window.innerHeight < 740;
       // 适配全新 R=184mm 奶油童话雪景球 + 铭牌胡桃木底座 + 底部无级雪量控制栏，保证大小屏构图均舒展无遮挡
-      if (aspect < 0.62) return shortScreen ? 1.32 : 1.24;
+      if (aspect < 0.62) return Math.max(shortScreen ? 1.32 : 1.24, 0.618/aspect);
       if (aspect < 0.80) return shortScreen ? 1.22 : 1.12;
-      return aspect < 1.1 ? 1.04 : 0.96;
+      return aspect < 1.1 ? 1.08 : 1.038;
     }
     function getIdealTargetY() {
-      return window.innerHeight < 740 ? 0.152 : 0.180;
+      return window.innerHeight < 740 ? 0.148 : 0.158;
     }
-    camera.position.set(0.0, 0.240, getIdealCameraDistance());
+    camera.position.set(0.0, 0.287, getIdealCameraDistance());
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -534,11 +534,11 @@
     scene.add(rimLight);
 
     // 球内圣诞树香槟金温暖呼吸点光源（克制温柔，突出双主角不抢戏）
-    const treeGlowMain = new THREE.PointLight(0xffbf66, 0.36, 0.58, 1.8);
+    const treeGlowMain = new THREE.PointLight(0xffd797, 0.18, 0.58, 1.8);
     treeGlowMain.position.set(0.0, 0.23, -0.02);
     scene.add(treeGlowMain);
 
-    const treeGlowStar = new THREE.PointLight(0xffd278, 0.24, 0.48, 1.8);
+    const treeGlowStar = new THREE.PointLight(0xffdda0, 0.092, 0.48, 1.8);
     treeGlowStar.position.set(0.0, 0.33, -0.05);
     scene.add(treeGlowStar);
 
@@ -558,7 +558,7 @@
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
     controls.minDistance = 0.36;
-    controls.maxDistance = 1.65;
+    controls.maxDistance = Math.max(1.65,getIdealCameraDistance()+.1);
     controls.minPolarAngle = 0.22;
     controls.maxPolarAngle = Math.PI * 0.56;
     controls.autoRotate = false;
@@ -1210,15 +1210,17 @@
             float ang = atan(VN.y, VN.x);
             float aboveSeat = smoothstep(0.086, 0.118, vLocalPos.y);
 
-            // 1) 真实 4mm 手吹厚壁双环水晶边缘（中心 65% 半径近乎零雾感，纯透无色偏，角色毛绒绝对清晰！）
-            float outerVolume = pow(smoothstep(0.64, 0.992, r), 2.6) * 0.36;
-            // 内壁折射亮环（r≈0.928）+ 玻璃壁内全反射微暗槽（r≈0.960）+ 外壁清脆抛光轮廓（r≈0.988）
-            float innerMeniscus = gauss(r - 0.928, 0.021) * 0.38;
-            float outerEdge     = smoothstep(0.958, 0.996, r) * 0.72;
+            // 1) 真实 4mm 手吹厚壁双环水晶边缘（中心保持高度清透，厚环柔化减薄约 20%，保留清脆细边）
+            float seatRimDamp  = mix(0.58, 1.0, aboveSeat);
+            float seatEdgeDamp = mix(0.72, 1.0, aboveSeat);
+            float outerVolume = pow(smoothstep(0.66, 0.992, r), 2.65) * 0.30;
+            // 内壁折射亮环（r≈0.928）+ 玻璃壁内全反射微暗槽（r≈0.960）+ 外壁清脆抛光细边（r≈0.988）
+            float innerMeniscus = gauss(r - 0.928, 0.020) * 0.32;
+            float outerEdge     = smoothstep(0.962, 0.996, r) * 0.68;
             float wallGroove    = 1.0 - 0.36 * gauss(r - 0.960, 0.011);
             // 两侧与顶部稍微偏亮，形成自然球体立体明暗
             float sideWeight = 0.74 + 0.26 * (0.5 + 0.5 * sin(ang + 0.45));
-            float rimEnergy = (outerVolume * wallGroove + innerMeniscus + outerEdge) * sideWeight;
+            float rimEnergy = ((outerVolume * wallGroove + innerMeniscus) * seatRimDamp + outerEdge * seatEdgeDamp) * sideWeight;
 
             // 2) 左上棚拍主弧形柔光窗影（10:00~11:45 顺着球面弯曲渐隐，优雅灵动绝无死板白块！）
             float dL = angDiff(ang, 2.30);
@@ -1234,7 +1236,7 @@
             float rightSoft = smoothstep(0.82, 0.08, abs(dR)) * aboveSeat * gauss(r - 0.862, 0.048) * 0.17;
 
             // 4) 顶部轻盈天光轮廓与 360° 旋转沿边缘流动的微高光（避免球心出现孤立圆点，手指转动时高光顺着玻璃曲率流动！）
-            float topCrown = smoothstep(0.72, 0.0, abs(angDiff(ang, 1.56))) * gauss(r - 0.918, 0.032) * 0.20;
+            float topCrown = smoothstep(0.72, 0.0, abs(angDiff(ang, 1.56))) * gauss(r - 0.918, 0.032) * 0.18;
             vec3 H1 = normalize(uLightDir1 + V);
             vec3 H2 = normalize(uLightDir2 + V);
             float edgeSpecMask = smoothstep(0.68, 0.88, r);
@@ -1242,9 +1244,9 @@
             float specGlide1 = pow(max(dot(N, H1), 0.0), 38.0) * 0.12 * edgeSpecMask;
             float specSharp2 = pow(max(dot(N, H2), 0.0), 140.0) * 0.28 * edgeSpecMask;
 
-            // 5) 底座卡槽处雪地与香槟金环折光亮边（绑定局部坐标，倒置雪球时也牢牢贴合底座！）
-            float seatBand  = smoothstep(0.130, 0.086, vLocalPos.y);
-            float seatGlint = seatBand * (0.14 + 0.56 * smoothstep(0.50, 0.97, r));
+            // 5) 底座卡槽处克制折光微边（压低底缘白边，绑定局部坐标以在倒置旋转时贴合底座！）
+            float seatBand  = smoothstep(0.114, 0.086, vLocalPos.y);
+            float seatGlint = seatBand * (0.04 + 0.26 * smoothstep(0.68, 0.98, r));
 
             // 微色散水晶着色：外壁纯净晶白带一丝冰蓝，内壁与下缘染一丝暖象牙雪光
             vec3 edgeTint = mix(uRimCool, uRimWarm, smoothstep(0.0, 0.45, -VN.y) * 0.36 + innerMeniscus * 0.30);
@@ -1254,16 +1256,16 @@
                        + vec3(1.0, 0.95, 0.86) * seatGlint;
 
             float alpha = clamp(
-              0.008
-              + outerVolume * wallGroove * 0.46
-              + innerMeniscus * 0.56
-              + outerEdge * 0.72
+              0.007
+              + outerVolume * wallGroove * 0.44 * seatRimDamp
+              + innerMeniscus * 0.54 * seatRimDamp
+              + outerEdge * 0.70 * seatEdgeDamp
               + (leftCore + leftSoft + leftSub) * 0.86
               + (rightCore + rightSoft) * 0.80
-              + topCrown * 0.62
+              + topCrown * 0.60
               + specSharp1 * 0.72 + specGlide1 * 0.45 + specSharp2 * 0.45
-              + seatGlint * 0.56,
-              0.0, 0.88
+              + seatGlint * 0.40,
+              0.0, 0.86
             );
             gl_FragColor = vec4(color, alpha);
           }
@@ -1314,13 +1316,14 @@
             vec3 V = normalize(cameraPosition - vWorldPos);
             float ndotv = clamp(dot(-N, V), 0.0, 1.0);
             float r = sqrt(max(0.0, 1.0 - ndotv * ndotv));
-            // 仅在最外圈 22% 边缘浮现厚壁内腔折射光带，中心完全隐形（绝不让背景发灰！）
-            float cavityRim = pow(smoothstep(0.76, 0.995, r), 2.2) * 0.27;
-            float doubleWallGlow = gauss(r - 0.935, 0.030) * 0.20;
-            float snowBounce = smoothstep(0.18, 0.088, vLocalPos.y) * smoothstep(0.72, 0.98, r) * 0.26;
+            // 仅在最外圈边缘浮现柔和厚壁内腔折射光带，中心完全隐形；同步压低底缘白边
+            float seatInnerDamp = mix(0.60, 1.0, smoothstep(0.088, 0.126, vLocalPos.y));
+            float cavityRim = pow(smoothstep(0.77, 0.995, r), 2.25) * 0.22 * seatInnerDamp;
+            float doubleWallGlow = gauss(r - 0.935, 0.028) * 0.17 * seatInnerDamp;
+            float snowBounce = (1.0-smoothstep(0.088, 0.142, vLocalPos.y)) * smoothstep(0.78, 0.985, r) * 0.12;
 
             vec3 col = mix(uInnerCool, uInnerWarm, snowBounce * 1.4);
-            float alpha = clamp(cavityRim + doubleWallGlow + snowBounce * 0.60, 0.0, 0.40);
+            float alpha = clamp(cavityRim + doubleWallGlow + snowBounce * 0.42, 0.0, 0.34);
             if (alpha < 0.008) discard;
             gl_FragColor = vec4(col, alpha);
           }
@@ -1342,6 +1345,19 @@
         if (!obj.isMesh) return;
         const name = obj.name || '';
         const mat = obj.material;
+        if (mat && /^(Pine |Pearl drift|Moss )/.test(mat.name)) {
+          const pine=mat.name.startsWith('Pine ');
+          mat.roughness=.93;mat.envMapIntensity=.24;
+          if (mat.sheen!==undefined) mat.sheen=.07;
+          if (pine) mat.color.multiplyScalar(.78);
+          applySeamless3DFlockShader(mat);
+          const base=mat.onBeforeCompile;
+          mat.customProgramCacheKey=()=> 'wool-surface';
+          mat.onBeforeCompile=shader=>{
+            base(shader);
+            shader.fragmentShader=shader.fragmentShader.replace('fuzz * 0.055','fuzz * 0.44').replace('320.0);','590.0);').replace('680.0);','1280.0);');
+          };
+        }
 
         // 1) 清透双层厚壁手吹水晶玻璃罩（先收集，遍历结束后再挂载内壁，避免 traverse 递归！）
         if (name.includes('GlassDome') || (mat && mat.name && mat.name.includes('GlassDome'))) {
@@ -1512,7 +1528,7 @@
     }
 
     // 启动加载：先极速加载 A 版秒开展示，再在后台无缝预加载 B 版（支持 URL ?view= 自检模式）
-    const MODEL_VER = 'v14';
+    const MODEL_VER = 'firstsnow1';
     const urlParams = new URLSearchParams(window.location.search);
     const reqView = urlParams.get('view') || '';
     const loadingEl = document.getElementById('loading');
@@ -1522,7 +1538,9 @@
     })
       .then(async () => {
         loadingEl.classList.add('hidden');
-        if (reqView === 'closeup') {
+        if(reqView==='meadow'){
+          camera.position.set(0.0,.343,.317);controls.target.set(0,.10,.045);controls.update();
+        } else if (reqView === 'closeup') {
           camera.position.set(0.03, 0.19, 0.36);
           controls.target.set(0.01, 0.155, -0.045);
           showGlass = false;
@@ -1542,7 +1560,7 @@
           controls.update();
         } else if (reqView === 'gift') {
           await switchMode('B');
-          camera.position.set(0.0, 0.255, getIdealCameraDistance());
+          camera.position.set(0.0, 0.287, getIdealCameraDistance());
           controls.update();
         } else if (reqView === 'gift_close') {
           await switchMode('B');
@@ -2043,7 +2061,7 @@
       if (activeRefs.heartMat) {
         activeRefs.heartMat.emissiveIntensity = 0.18 + 0.12 * Math.sin(elapsed * 2.6) + glowBoost * 0.65;
       }
-      treeGlowMain.intensity = 0.34 + 0.10 * Math.sin(elapsed * 2.6) + glowBoost * 0.22;
+      treeGlowMain.intensity = 0.18 + 0.046 * Math.sin(elapsed * 2.6) + glowBoost * 0.12;
 
       // 摇晃雪球时的温柔微晃动阻尼动画
       if (physicsState.shakeVisualTimer > 0) {
@@ -2085,7 +2103,16 @@
     animate();
 
     // 窗口自适应
+    let originalFit=getIdealCameraDistance();
     window.addEventListener('resize', () => {
+      const fit=getIdealCameraDistance();
+      controls.maxDistance=Math.max(1.65,fit+.10);
+      if (!reqView && Math.abs(camera.position.distanceTo(controls.target)-originalFit)<.045){
+        const axis=camera.position.clone().sub(controls.target).normalize();
+        controls.target.y=getIdealTargetY();
+        camera.position.copy(controls.target).addScaledVector(axis,fit);
+      }
+      originalFit=fit;
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -2094,3 +2121,4 @@
   </script>
 </body>
 </html>
+
