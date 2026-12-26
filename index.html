@@ -448,13 +448,13 @@
     treeGlowStar.position.set(0.0, 0.33, -0.05);
     scene.add(treeGlowStar);
 
-    // 底座前后专属柔和暖光：正面照亮曲面黄铜铭牌 Z & F，背面照亮隐藏情话刻字！
-    const baseWarmLight = new THREE.PointLight(0xffdfb6, 0.38, 0.55, 1.6);
-    baseWarmLight.position.set(-0.06, 0.055, 0.36);
+    // 底座前后专属柔和暖光：正面照亮曲面黄铜铭牌 Z & F，背面斜上方打光凸显楷体嵌金立体浮雕高光！
+    const baseWarmLight = new THREE.PointLight(0xffdfb6, 0.32, 0.55, 1.6);
+    baseWarmLight.position.set(-0.08, 0.075, 0.36);
     scene.add(baseWarmLight);
 
-    const baseBackLight = new THREE.PointLight(0xffdfb6, 0.32, 0.55, 1.6);
-    baseBackLight.position.set(0.04, 0.055, -0.36);
+    const baseBackLight = new THREE.PointLight(0xffe6c2, 0.44, 0.58, 1.6);
+    baseBackLight.position.set(-0.16, 0.135, -0.34);
     scene.add(baseBackLight);
 
     // 控制器
@@ -490,43 +490,40 @@
 
     const starTex = makeSoftCircleTexture('rgba(255,244,205,0.85)', 'rgba(255,220,145,0.18)');
 
-    // 真实实体雪景球雪花贴图 1：饱满精致的六角雪花结晶 + 柔软乳白雪绒边缘（绝不像针尖光点！）
+    // 精致镂空细枝六角结晶雪花贴图（去掉糊白雾底，还原真正清脆剔透的水晶细枝雪花！）
     function makeSnowflakeFlakeTexture() {
       const c = document.createElement('canvas');
       c.width = c.height = 128;
       const ctx = c.getContext('2d');
       ctx.translate(64, 64);
 
-      // 柔和饱满的乳白实心雪絮核（模拟水球里真实漂浮的塑料/云母雪片厚度感）
-      const bg = ctx.createRadialGradient(0, 0, 2, 0, 0, 56);
-      bg.addColorStop(0.0, 'rgba(255,255,255,0.96)');
-      bg.addColorStop(0.38, 'rgba(248,252,255,0.88)');
-      bg.addColorStop(0.72, 'rgba(232,244,255,0.34)');
-      bg.addColorStop(1.0, 'rgba(220,238,255,0.0)');
-      ctx.fillStyle = bg;
+      // 极淡中心微晶核（无厚白雾圆底，镂空枝干清晰利落！）
+      const core = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
+      core.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      core.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = core;
       ctx.beginPath();
-      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fill();
 
-      // 精致柔化的 6 瓣雪花轮廓（让放大或近看时真正像一片一片可爱雪花！）
-      ctx.strokeStyle = 'rgba(255,255,255,0.94)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.96)';
       ctx.lineCap = 'round';
       for (let i = 0; i < 6; i++) {
         ctx.save();
         ctx.rotate((i * Math.PI) / 3);
-        ctx.lineWidth = 6.5;
+        ctx.lineWidth = 4.2;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(0, -46);
+        ctx.lineTo(0, -54);
         ctx.stroke();
 
-        // 侧分支
-        ctx.lineWidth = 4.5;
+        // 两层精致侧枝（像真实冰晶雪花！）
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
-        ctx.moveTo(0, -24);
-        ctx.lineTo(-11, -34);
-        ctx.moveTo(0, -24);
-        ctx.lineTo(11, -34);
+        ctx.moveTo(0, -24); ctx.lineTo(-12, -35);
+        ctx.moveTo(0, -24); ctx.lineTo(12, -35);
+        ctx.moveTo(0, -39); ctx.lineTo(-9, -48);
+        ctx.moveTo(0, -39); ctx.lineTo(9, -48);
         ctx.stroke();
         ctx.restore();
       }
@@ -536,19 +533,19 @@
       return tex;
     }
 
-    // 真实实体雪景球雪花贴图 2：蓬松不规则小雪絮（模拟水球里漫天纷飞的白色小雪瓣！）
+    // 清透细腻小雪粒贴图（边缘利落柔和，不发灰糊脸）
     function makeSnowFluffTexture() {
       const c = document.createElement('canvas');
-      c.width = c.height = 96;
+      c.width = c.height = 64;
       const ctx = c.getContext('2d');
-      const g = ctx.createRadialGradient(46, 44, 4, 48, 48, 42);
+      const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 28);
       g.addColorStop(0.0, 'rgba(255,255,255,0.98)');
-      g.addColorStop(0.58, 'rgba(246,251,255,0.90)');
-      g.addColorStop(0.84, 'rgba(232,244,255,0.42)');
+      g.addColorStop(0.55, 'rgba(246,251,255,0.88)');
+      g.addColorStop(0.85, 'rgba(232,244,255,0.22)');
       g.addColorStop(1.0, 'rgba(220,238,255,0.0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(48, 48, 40, 33, 0.35, 0, Math.PI * 2);
+      ctx.arc(32, 32, 28, 0, Math.PI * 2);
       ctx.fill();
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -668,9 +665,9 @@
     const GLOBE_R = 0.173;
     const LAWN_FLOOR_Y = 0.092;
 
-    const CRYSTAL_COUNT = 28;   // 5%  精致六角晶莹雪花
-    const TUFT_COUNT = 120;     // 25% 轻盈旋转雪粒
-    const POWDER_COUNT = 320;   // 70% 细腻若隐若现微雪粉
+    const CRYSTAL_COUNT = 22;   // 5%  精致镂空六角冰晶雪花
+    const TUFT_COUNT = 96;      // 25% 清透轻盈雪粒
+    const POWDER_COUNT = 260;   // 70% 细腻若隐若现微雪粉
     const SNOW_COUNT = CRYSTAL_COUNT + TUFT_COUNT + POWDER_COUNT;
 
     const snowLayers = [
@@ -721,13 +718,23 @@
           -0.010 - Math.random() * 0.014,
           (Math.random() - 0.5) * 0.014
         ));
+        // 每片雪花拥有独立的球壁停靠半径、水体阻尼与天然防聚团扩散方向（模拟甘油水球中真实分散漂浮，绝不聚成一团！）
+        const spTheta = Math.random() * Math.PI * 2;
+        const spPhi = Math.acos(2 * Math.random() - 1);
         snowMeta.push({
           layerIdx: li,
           localIdx: j,
-          fallSpeed: li === 0 ? (0.019 + Math.random() * 0.013) : (li === 1 ? (0.015 + Math.random() * 0.013) : (0.009 + Math.random() * 0.011)),
+          fallSpeed: li === 0 ? (0.015 + Math.random() * 0.013) : (li === 1 ? (0.011 + Math.random() * 0.012) : (0.007 + Math.random() * 0.010)),
+          dragRate: 2.3 + Math.random() * 1.4,
+          maxR: GLOBE_R * (0.84 + Math.random() * 0.14),
+          spreadDir: new THREE.Vector3(
+            Math.sin(spPhi) * Math.cos(spTheta),
+            Math.cos(spPhi),
+            Math.sin(spPhi) * Math.sin(spTheta)
+          ),
           swirlPhase: Math.random() * Math.PI * 2,
           swirlFreq: 0.65 + Math.random() * 1.25,
-          swirlAmp: li === 2 ? (0.011 + Math.random() * 0.012) : (0.008 + Math.random() * 0.011),
+          swirlAmp: li === 2 ? (0.014 + Math.random() * 0.014) : (0.011 + Math.random() * 0.013),
         });
       }
     }
@@ -792,9 +799,9 @@
     scene.add(snowGroup);
 
     const layerConfigs = [
-      { tex: flakeBigTex, opacity: 0.90, tint: 0xffffff, maxPx: 22.0 }, // 5% 精致六角雪花
-      { tex: flakeMidTex, opacity: 0.78, tint: 0xf6faff, maxPx: 12.0 }, // 25% 轻盈雪粒
-      { tex: flakeMidTex, opacity: 0.62, tint: 0xeef5ff, maxPx: 6.5  }, // 70% 细腻微雪粉
+      { tex: flakeBigTex, opacity: 0.92, tint: 0xffffff, maxPx: 20.0 }, // 5% 精致镂空六角冰晶雪花
+      { tex: flakeMidTex, opacity: 0.78, tint: 0xf6faff, maxPx: 8.5  }, // 25% 清透轻盈雪粒
+      { tex: flakeMidTex, opacity: 0.58, tint: 0xeef5ff, maxPx: 4.8  }, // 70% 细腻微雪粉
     ];
     snowLayers.forEach((layer, li) => {
       const geo = new THREE.BufferGeometry();
@@ -847,37 +854,89 @@
       }
     }
 
+    const prevGravityDir = new THREE.Vector3(0, -1, 0);
+
     function updateSnowPhysics(dt, elapsed) {
       if (!physicsState.snowEnabled) return;
       const safeDt = Math.min(dt, 0.04);
 
-      physicsState.gravityWorld.lerp(physicsState.targetGravity, 0.14);
+      physicsState.gravityWorld.lerp(physicsState.targetGravity, 0.12);
       const gx = physicsState.gravityWorld.x;
       const gy = physicsState.gravityWorld.y;
       const gz = physicsState.gravityWorld.z;
-      const isUpsideDown = gy > 0.25;
-      const drag = Math.exp(-2.8 * safeDt);
+      const gLen = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1.0;
+      const gdx = gx / gLen, gdy = gy / gLen, gdz = gz / gLen;
+
+      // 感应到手机倾斜/翻转变化时，产生轻柔的水体涡流扰动，让雪花如真实甘油水球般自然散开！
+      const gDelta = Math.hypot(gdx - prevGravityDir.x, gdy - prevGravityDir.y, gdz - prevGravityDir.z);
+      prevGravityDir.set(gdx, gdy, gdz);
+      const tiltEddy = Math.min(0.18, gDelta * 0.85);
 
       for (let i = 0; i < SNOW_COUNT; i++) {
         const m = snowMeta[i];
         const arr = snowLayers[m.layerIdx].pos;
         const idx = m.localIdx * 3;
         const v = snowVel[i];
+        const sp = m.spreadDir;
+
+        const px0 = arr[idx] - GLOBE_CENTER.x;
+        const py0 = arr[idx + 1] - GLOBE_CENTER.y;
+        const pz0 = arr[idx + 2] - GLOBE_CENTER.z;
+        const curDist = Math.sqrt(px0 * px0 + py0 * py0 + pz0 * pz0) || 1e-4;
+        const nearWall = curDist > m.maxR * 0.96;
+
+        // 当手机倾斜/倒转产生扰动时，给每片雪花施加独立微漩涡扩散，彻底杜绝雪花抱团成线！
+        if (tiltEddy > 0.003) {
+          v.x += (sp.x * 0.14 - pz0 * 0.9) * tiltEddy;
+          v.y += (sp.y * 0.10) * tiltEddy;
+          v.z += (sp.z * 0.14 + px0 * 0.9) * tiltEddy;
+        }
 
         const speedSq = v.x * v.x + v.y * v.y + v.z * v.z;
-        const swirl = (speedSq > 0.00004 || physicsState.continuousFall) ? 1.0 : 0.0;
-        const sx = Math.sin(elapsed * m.swirlFreq + m.swirlPhase) * m.swirlAmp * swirl;
-        const sz = Math.cos(elapsed * m.swirlFreq * 0.9 + m.swirlPhase) * m.swirlAmp * swirl;
+        const activeMotion = (speedSq > 0.00003 || physicsState.continuousFall) ? 1.0 : 0.0;
+        const sx = Math.sin(elapsed * m.swirlFreq + m.swirlPhase) * m.swirlAmp * activeMotion;
+        const sy = Math.cos(elapsed * m.swirlFreq * 0.7 + m.swirlPhase) * m.swirlAmp * 0.35 * activeMotion;
+        const sz = Math.cos(elapsed * m.swirlFreq * 0.9 + m.swirlPhase) * m.swirlAmp * activeMotion;
 
-        const gScale = m.fallSpeed * 3.0;
-        v.x = (v.x + (gx * gScale + sx * 2.2) * safeDt) * drag;
-        v.y = (v.y + (gy * gScale) * safeDt) * drag;
-        v.z = (v.z + (gz * gScale + sz * 2.2) * safeDt) * drag;
+        // 重力驱动（含每片雪花微弱横向扩散偏移，飘落时自然均匀铺满整个球腔）
+        const gScale = m.fallSpeed * 2.85;
+        let ax = (gdx + sp.x * 0.16) * gScale + sx * 2.2;
+        let ay = (gdy + sp.y * 0.08) * gScale + sy * 1.4;
+        let az = (gdz + sp.z * 0.16) * gScale + sz * 2.2;
+
+        // 关键防聚团机制：贴近弯曲玻璃内壁时，用高壁面阻尼 + 极点分散缓冲，让雪花均匀铺在整片球顶/侧壁，
+        // 绝不会顺着光滑球壁全部滑进最低点聚成一个小球！
+        if (nearWall) {
+          const ux = px0 / curDist, uy = py0 / curDist, uz = pz0 / curDist;
+          const poleAlign = ux * gdx + uy * gdy + uz * gdz; // 越接近 1 说明越靠近重力最低/最高极点
+          if (poleAlign > 0.25) {
+            // 削弱沿光滑玻璃壁向单一点汇聚的切向滑动力
+            const tangentialDamp = 0.14;
+            const gn = ax * ux + ay * uy + az * uz;
+            ax = gn * ux + (ax - gn * ux) * tangentialDamp;
+            ay = gn * uy + (ay - gn * uy) * tangentialDamp;
+            az = gn * uz + (az - gn * uz) * tangentialDamp;
+            // 若过于挤向极点中心，轻柔沿各自独立方向散开成自然宽雪帽
+            if (poleAlign > 0.76) {
+              const push = (poleAlign - 0.76) * 0.22;
+              const sn = sp.x * ux + sp.y * uy + sp.z * uz;
+              ax += (sp.x - sn * ux) * push;
+              ay += (sp.y - sn * uy) * push;
+              az += (sp.z - sn * uz) * push;
+            }
+          }
+        }
+
+        const drag = Math.exp(-m.dragRate * safeDt);
+        v.x = (v.x + ax * safeDt) * drag;
+        v.y = (v.y + ay * safeDt) * drag;
+        v.z = (v.z + az * safeDt) * drag;
 
         let nx = arr[idx] + v.x * safeDt;
         let ny = arr[idx + 1] + v.y * safeDt;
         let nz = arr[idx + 2] + v.z * safeDt;
 
+        // 落地雪面：自然原地沉降铺满整个雪地，不向中心滑动
         const rHoriz = Math.sqrt(nx * nx + nz * nz);
         const floorY = LAWN_FLOOR_Y + 0.006 * Math.cos(Math.min(rHoriz / 0.132, 1.0) * Math.PI * 0.5);
         if (ny < floorY) {
@@ -887,31 +946,32 @@
             v.set((Math.random() - 0.5) * 0.012, -m.fallSpeed * 0.6, (Math.random() - 0.5) * 0.012);
           } else {
             ny = floorY;
-            if (v.y < 0) v.y *= -0.05;
-            v.x *= 0.65;
-            v.z *= 0.65;
+            if (v.y < 0) v.y = 0;
+            v.x *= 0.18;
+            v.z *= 0.18;
           }
         }
 
+        // 玻璃内壁碰撞：使用每片雪花独立的 maxR 壳层 + 强壁面摩擦，杜绝全部贴壁滑成一团！
         const dx = nx - GLOBE_CENTER.x;
         const dy = ny - GLOBE_CENTER.y;
         const dz = nz - GLOBE_CENTER.z;
         const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist > GLOBE_R) {
-          const inv = GLOBE_R / dist;
+        if (dist > m.maxR) {
+          const inv = m.maxR / dist;
           const ux = dx / dist, uy = dy / dist, uz = dz / dist;
           nx = GLOBE_CENTER.x + dx * inv;
           ny = GLOBE_CENTER.y + dy * inv;
           nz = GLOBE_CENTER.z + dz * inv;
           const vn = v.x * ux + v.y * uy + v.z * uz;
           if (vn > 0) {
-            v.x -= vn * ux * 1.1;
-            v.y -= vn * uy * 1.1;
-            v.z -= vn * uz * 1.1;
-          }
-          if (isUpsideDown && uy > 0.3) {
-            v.x *= 0.82;
-            v.z *= 0.82;
+            v.x -= vn * ux * 1.05;
+            v.y -= vn * uy * 1.05;
+            v.z -= vn * uz * 1.05;
+            // 接触玻璃壁时施加柔和贴壁阻力，停在各自落点不打滑聚团
+            v.x *= 0.28;
+            v.y *= 0.28;
+            v.z *= 0.28;
           }
         }
 
@@ -1194,7 +1254,7 @@
     }
 
     // 启动加载：先极速加载 A 版秒开展示，再在后台无缝预加载 B 版（支持 URL ?view= 自检模式）
-    const MODEL_VER = 'v12';
+    const MODEL_VER = 'v14';
     const urlParams = new URLSearchParams(window.location.search);
     const reqView = urlParams.get('view') || '';
     const loadingEl = document.getElementById('loading');
@@ -1600,13 +1660,14 @@
       if (typeof DeviceMotionEvent.requestPermission === 'function') {
         let permRequested = false;
         const onFirstGesture = async (ev) => {
-          if (permRequested || sensorHasRealData || userManuallyDisabledSensor || !physicsState.sensorActive) return;
-          if (ev.target && ev.target.closest && ev.target.closest('#btn-gravity')) return;
+          if (permRequested || sensorHasRealData || userManuallyDisabledSensor || physicsState.manualInverted || !physicsState.sensorActive) return;
+          if (ev.target && ev.target.closest && ev.target.closest('button')) return;
           permRequested = true;
           window.removeEventListener('touchend', onFirstGesture, true);
           window.removeEventListener('click', onFirstGesture, true);
           try {
             const perm = await DeviceMotionEvent.requestPermission();
+            if (userManuallyDisabledSensor || physicsState.manualInverted) return;
             if (perm === 'granted') {
               activateDeviceSensor({ silent: true, waitRealEvent: true });
             } else {
