@@ -724,9 +724,9 @@
         snowMeta.push({
           layerIdx: li,
           localIdx: j,
-          fallSpeed: li === 0 ? (0.015 + Math.random() * 0.013) : (li === 1 ? (0.011 + Math.random() * 0.012) : (0.007 + Math.random() * 0.010)),
-          dragRate: 2.3 + Math.random() * 1.4,
-          maxR: GLOBE_R * (0.84 + Math.random() * 0.14),
+          fallSpeed: li === 0 ? (0.022 + Math.random() * 0.014) : (li === 1 ? (0.018 + Math.random() * 0.014) : (0.014 + Math.random() * 0.012)),
+          dragRate: 2.0 + Math.random() * 0.85,
+          maxR: GLOBE_R * (0.85 + Math.random() * 0.13),
           spreadDir: new THREE.Vector3(
             Math.sin(spPhi) * Math.cos(spTheta),
             Math.cos(spPhi),
@@ -860,7 +860,7 @@
       if (!physicsState.snowEnabled) return;
       const safeDt = Math.min(dt, 0.04);
 
-      physicsState.gravityWorld.lerp(physicsState.targetGravity, 0.12);
+      physicsState.gravityWorld.lerp(physicsState.targetGravity, Math.min(1, safeDt * 7.5));
       const gx = physicsState.gravityWorld.x;
       const gy = physicsState.gravityWorld.y;
       const gz = physicsState.gravityWorld.z;
@@ -898,27 +898,26 @@
         const sy = Math.cos(elapsed * m.swirlFreq * 0.7 + m.swirlPhase) * m.swirlAmp * 0.35 * activeMotion;
         const sz = Math.cos(elapsed * m.swirlFreq * 0.9 + m.swirlPhase) * m.swirlAmp * activeMotion;
 
-        // 重力驱动（含每片雪花微弱横向扩散偏移，飘落时自然均匀铺满整个球腔）
-        const gScale = m.fallSpeed * 2.85;
-        let ax = (gdx + sp.x * 0.16) * gScale + sx * 2.2;
-        let ay = (gdy + sp.y * 0.08) * gScale + sy * 1.4;
-        let az = (gdz + sp.z * 0.16) * gScale + sz * 2.2;
+        // 重力驱动：常规循环飘雪保持温柔舒缓；进入真实手机重力或倒置模式时明显提速（3~5秒清晰落完整个球腔！）
+        const isPhysicsMode = !physicsState.continuousFall || physicsState.manualInverted;
+        const gScale = m.fallSpeed * (isPhysicsMode ? 7.8 : 3.2);
+        let ax = (gdx + sp.x * 0.14) * gScale + sx * 2.2;
+        let ay = (gdy + sp.y * 0.06) * gScale + sy * 1.2;
+        let az = (gdz + sp.z * 0.14) * gScale + sz * 2.2;
 
-        // 关键防聚团机制：贴近弯曲玻璃内壁时，用高壁面阻尼 + 极点分散缓冲，让雪花均匀铺在整片球顶/侧壁，
-        // 绝不会顺着光滑球壁全部滑进最低点聚成一个小球！
+        // 关键防聚团机制：仅当雪花正在压向球壁（poleAlign > 0.35）时削弱切向打滑并在极点散开；
+        // 一旦手机翻正或反向倾斜（poleAlign <= 0.35），零壁面阻力立刻清爽飘落！
         if (nearWall) {
           const ux = px0 / curDist, uy = py0 / curDist, uz = pz0 / curDist;
-          const poleAlign = ux * gdx + uy * gdy + uz * gdz; // 越接近 1 说明越靠近重力最低/最高极点
-          if (poleAlign > 0.25) {
-            // 削弱沿光滑玻璃壁向单一点汇聚的切向滑动力
-            const tangentialDamp = 0.14;
+          const poleAlign = ux * gdx + uy * gdy + uz * gdz;
+          if (poleAlign > 0.35) {
+            const tangentialDamp = 0.20;
             const gn = ax * ux + ay * uy + az * uz;
             ax = gn * ux + (ax - gn * ux) * tangentialDamp;
             ay = gn * uy + (ay - gn * uy) * tangentialDamp;
             az = gn * uz + (az - gn * uz) * tangentialDamp;
-            // 若过于挤向极点中心，轻柔沿各自独立方向散开成自然宽雪帽
-            if (poleAlign > 0.76) {
-              const push = (poleAlign - 0.76) * 0.22;
+            if (poleAlign > 0.72) {
+              const push = (poleAlign - 0.72) * 0.32;
               const sn = sp.x * ux + sp.y * uy + sp.z * uz;
               ax += (sp.x - sn * ux) * push;
               ay += (sp.y - sn * uy) * push;
@@ -1476,15 +1475,22 @@
       btnFlip.setAttribute('aria-pressed', String(physicsState.manualInverted));
       if (physicsState.manualInverted) {
         physicsState.targetGravity.set(0, 1.0, 0);
+        // 倒置瞬间给一层轻柔离地初速度，立刻能看到漫天雪花顺着重力往倒置球底清晰飘落！
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          snowVel[i].x += (Math.random() - 0.5) * 0.045;
+          snowVel[i].y += 0.045 + Math.random() * 0.045;
+          snowVel[i].z += (Math.random() - 0.5) * 0.045;
+        }
         btnFlip.textContent = '🔄 翻正下雪';
-        showToast('✨ 雪球已倒置，雪花向球顶汇聚中，再点一次翻正下雪！', 3200);
+        showToast('✨ 雪球已倒置，雪花正在向下飘落，再点一次翻正下雪！', 3000);
       } else {
         physicsState.targetGravity.set(0, -1.0, 0);
         btnFlip.textContent = '🔄 倒置雪球';
-        // 翻正瞬间给一丝温柔微扩散，让雪花从球顶优雅散落
+        // 翻正瞬间给一丝温柔微扩散与初速度，让雪花从球顶优雅分散飘满全屏
         for (let i = 0; i < SNOW_COUNT; i++) {
-          snowVel[i].x += (Math.random() - 0.5) * 0.05;
-          snowVel[i].z += (Math.random() - 0.5) * 0.05;
+          snowVel[i].x += (Math.random() - 0.5) * 0.065;
+          snowVel[i].y -= 0.035 + Math.random() * 0.04;
+          snowVel[i].z += (Math.random() - 0.5) * 0.065;
         }
         showToast('❄️ 雪球已翻正，开始下雪啦~', 2200);
       }
@@ -1534,8 +1540,8 @@
         physicsState.continuousFall = false;
       }
 
-      // 自动校准正拿方向，保证 iOS 和 Android 竖屏正拿时 ny≈-1（下雪），倒置时 ny≈+1（雪花向球顶汇聚）
-      if (gravityYSign === null && Math.abs(gyRaw) > 3.5) {
+      // 自动校准正拿方向，保证 iOS 和 Android 竖屏正拿时 ny≈-1（下雪），倒置时 ny≈+1（雪花向球顶下落）
+      if (gravityYSign === null && Math.abs(gyRaw) > 2.0) {
         gravityYSign = gyRaw > 0 ? -1 : 1;
       }
       const sign = gravityYSign === null ? 1 : gravityYSign;
@@ -1550,15 +1556,21 @@
 
       physicsState.targetGravity.set(worldGx, ny, worldGz);
 
-      // 倒置与翻正状态切换提示
-      if (ny > 0.55 && !physicsState.wasUpsideDown) {
+      // 倒置与翻正状态切换提示 + 瞬时轻柔离壁初速度（让雪花立刻明显飘动起来！）
+      if (ny > 0.45 && !physicsState.wasUpsideDown) {
         physicsState.wasUpsideDown = true;
-        showToast('✨ 检测到倒置！雪花正在向球顶下沉，翻正手机就会下雪~', 2800);
-      } else if (ny < -0.45 && physicsState.wasUpsideDown) {
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          snowVel[i].x += (Math.random() - 0.5) * 0.045;
+          snowVel[i].y += 0.04 + Math.random() * 0.04;
+          snowVel[i].z += (Math.random() - 0.5) * 0.045;
+        }
+        showToast('✨ 检测到倒置！雪花正在向下飘落，翻正手机就会下雪~', 2600);
+      } else if (ny < -0.35 && physicsState.wasUpsideDown) {
         physicsState.wasUpsideDown = false;
         for (let i = 0; i < SNOW_COUNT; i++) {
-          snowVel[i].x += (Math.random() - 0.5) * 0.05;
-          snowVel[i].z += (Math.random() - 0.5) * 0.05;
+          snowVel[i].x += (Math.random() - 0.5) * 0.065;
+          snowVel[i].y -= 0.035 + Math.random() * 0.04;
+          snowVel[i].z += (Math.random() - 0.5) * 0.065;
         }
         showToast('❄️ 翻正成功，雪景球开始下雪啦~', 2200);
       }
