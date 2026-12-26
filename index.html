@@ -752,18 +752,19 @@
     scene.add(bgStars);
 
     // =========================================================================
-    // 3. 细腻三层雪景球物理系统（支持 0%~100% 无级调节，最高 1200 片零卡顿渲染！）
-    //    精准贴合全新 R=0.184m 水晶球内腔与奶油雪地高度，静止渐落、摇晃漫天飞舞！
+    // 3. 细腻三层雪景球物理系统（支持 0%~100% 无级调节，最高 1500 片零卡顿渲染！）
+    //    正拿/倾转时真实重力方向驱动 + 来流半球柔光补雪，始终满球丰盈不空顶；
+    //    倒置手机或点「倒置雪球」时切换纯物理聚雪，翻正即倾泻漫天大雪！
     // =========================================================================
     const GLOBE_CENTER = new THREE.Vector3(0.0, 0.202, 0.0);
     const GLOBE_R = 0.173;
     const LAWN_FLOOR_Y = 0.092;
 
-    const CRYSTAL_COUNT = 96;   // 8%  精致镂空六角冰晶雪花
-    const TUFT_COUNT = 360;     // 30% 饱满清透柔光雪粒
-    const POWDER_COUNT = 744;   // 62% 细腻梦幻微雪粉
+    const CRYSTAL_COUNT = 120;  // 8%  精致镂空六角冰晶雪花
+    const TUFT_COUNT = 450;     // 30% 饱满清透柔光雪粒
+    const POWDER_COUNT = 930;   // 62% 细腻梦幻微雪粉
     const SNOW_COUNT = CRYSTAL_COUNT + TUFT_COUNT + POWDER_COUNT;
-    const DEFAULT_SNOW_PCT = 60; // 默认 60%（约 720 片，比初版更丰盈灵动；可无级拉满至 1200 片鹅毛大雪！）
+    const DEFAULT_SNOW_PCT = 60; // 默认 60%（约 900 片）；可无级拉满至 1500 片鹅毛大雪！
 
     const snowLayers = [
       { count: CRYSTAL_COUNT, pos: new Float32Array(CRYSTAL_COUNT * 3), size: new Float32Array(CRYSTAL_COUNT), spin: new Float32Array(CRYSTAL_COUNT * 2), geo: null },
@@ -786,6 +787,23 @@
         }
       }
       return [0, GLOBE_CENTER.y + 0.08, 0];
+    }
+
+    // 沿当前真实重力的反方向（来流上游半球）均匀补雪：保证正拿或斜拿手机时整颗雪球满天丰盈、绝不空半边！
+    function randomPointOppositeGravity(gdx, gdy, gdz) {
+      for (let tries = 0; tries < 45; tries++) {
+        const x = (Math.random() * 2 - 1) * GLOBE_R;
+        const y = (Math.random() * 2 - 1) * GLOBE_R + GLOBE_CENTER.y;
+        const z = (Math.random() * 2 - 1) * GLOBE_R;
+        const dx = x - GLOBE_CENTER.x;
+        const dy = y - GLOBE_CENTER.y;
+        const dz = z - GLOBE_CENTER.z;
+        if (dx * dx + dy * dy + dz * dz < (GLOBE_R * 0.93) ** 2 && y > LAWN_FLOOR_Y + 0.012) {
+          const proj = dx * gdx + dy * gdy + dz * gdz;
+          if (proj < -GLOBE_R * 0.22) return [x, y, z];
+        }
+      }
+      return randomPointInGlobe(true);
     }
 
     for (let li = 0; li < snowLayers.length; li++) {
@@ -830,6 +848,8 @@
           swirlPhase: Math.random() * Math.PI * 2,
           swirlFreq: 0.65 + Math.random() * 1.25,
           swirlAmp: li === 2 ? (0.014 + Math.random() * 0.014) : (0.011 + Math.random() * 0.013),
+          wallRestTime: 0,
+          restLimit: 0.65 + Math.random() * 1.35,
         });
       }
     }
@@ -928,6 +948,7 @@
       lastShakeTime: 0,
       shakeVisualTimer: 0,
       shakeGlowBoost: 0,          // 摇晃后彩灯与爱心温暖点亮呼吸余韵！
+      flipSurgeTimer: 0,          // 倒置翻正后 3.6 秒倾泻大雪加速余韵！
     };
 
     // 摇晃雪景球：给三层雪花施加轻柔旋涡冲量 + 温柔点亮灯串和树上爱心
@@ -968,6 +989,18 @@
       prevGravityDir.set(gdx, gdy, gdz);
       const tiltEddy = Math.min(0.18, gDelta * 0.85);
 
+      // 区分「倒置聚雪模式」vs「正拿/倾转活水飘雪模式」：
+      // - 倒置（点倒置按钮或手机倒转 gdy > 0.22）：纯物理不循环，所有雪花清晰落往球顶汇集！
+      // - 正拿/左右倾转（含重力开启）：雪花严格顺着真实 3D 重力方向飘飞，落地或贴侧壁停留片刻后从上游半球柔光补雪，
+      //   保证即使开了手机重力、斜拿手机，雪量也始终与纯飘雪一样漫天丰盈，绝不沉底变空！
+      const isInvertedPhysics = physicsState.manualInverted || (physicsState.sensorActive && gdy > 0.22);
+      physicsState.flipSurgeTimer = Math.max(0, physicsState.flipSurgeTimer - safeDt);
+      const speedMult = isInvertedPhysics
+        ? 7.6
+        : (physicsState.flipSurgeTimer > 0
+            ? (3.6 + 3.0 * (physicsState.flipSurgeTimer / 3.6))
+            : (physicsState.sensorActive ? 3.8 : 3.2));
+
       for (let i = 0; i < SNOW_COUNT; i++) {
         const m = snowMeta[i];
         const arr = snowLayers[m.layerIdx].pos;
@@ -989,14 +1022,12 @@
         }
 
         const speedSq = v.x * v.x + v.y * v.y + v.z * v.z;
-        const activeMotion = (speedSq > 0.00003 || physicsState.continuousFall) ? 1.0 : 0.0;
+        const activeMotion = (speedSq > 0.00003 || !isInvertedPhysics) ? 1.0 : 0.0;
         const sx = Math.sin(elapsed * m.swirlFreq + m.swirlPhase) * m.swirlAmp * activeMotion;
         const sy = Math.cos(elapsed * m.swirlFreq * 0.7 + m.swirlPhase) * m.swirlAmp * 0.35 * activeMotion;
         const sz = Math.cos(elapsed * m.swirlFreq * 0.9 + m.swirlPhase) * m.swirlAmp * activeMotion;
 
-        // 重力驱动：常规循环飘雪保持温柔舒缓；进入真实手机重力或倒置模式时明显提速（3~5秒清晰落完整个球腔！）
-        const isPhysicsMode = !physicsState.continuousFall || physicsState.manualInverted;
-        const gScale = m.fallSpeed * (isPhysicsMode ? 7.8 : 3.2);
+        const gScale = m.fallSpeed * speedMult;
         let ax = (gdx + sp.x * 0.14) * gScale + sx * 2.2;
         let ay = (gdy + sp.y * 0.06) * gScale + sy * 1.2;
         let az = (gdz + sp.z * 0.14) * gScale + sz * 2.2;
@@ -1031,14 +1062,19 @@
         let ny = arr[idx + 1] + v.y * safeDt;
         let nz = arr[idx + 2] + v.z * safeDt;
 
-        // 落地雪面：自然原地沉降铺满整个雪地，不向中心滑动
+        // 落地雪面处理：正拿/斜拿时沿重力反方向（上方来流半球）无缝补雪；倒置模式则保留物理边界
         const rHoriz = Math.sqrt(nx * nx + nz * nz);
         const floorY = LAWN_FLOOR_Y + 0.006 * Math.cos(Math.min(rHoriz / 0.132, 1.0) * Math.PI * 0.5);
         if (ny < floorY) {
-          if (physicsState.continuousFall && !physicsState.manualInverted) {
-            const [rx, ry, rz] = randomPointInGlobe(true);
+          if (!isInvertedPhysics) {
+            const [rx, ry, rz] = randomPointOppositeGravity(gdx, gdy, gdz);
             nx = rx; ny = ry; nz = rz;
-            v.set((Math.random() - 0.5) * 0.012, -m.fallSpeed * 0.6, (Math.random() - 0.5) * 0.012);
+            v.set(
+              gdx * m.fallSpeed * 0.8 + (Math.random() - 0.5) * 0.012,
+              gdy * m.fallSpeed * 0.8 + (Math.random() - 0.5) * 0.008,
+              gdz * m.fallSpeed * 0.8 + (Math.random() - 0.5) * 0.012
+            );
+            m.wallRestTime = 0;
           } else {
             ny = floorY;
             if (v.y < 0) v.y = 0;
@@ -1047,7 +1083,7 @@
           }
         }
 
-        // 玻璃内壁碰撞：使用每片雪花独立的 maxR 壳层 + 强壁面摩擦，杜绝全部贴壁滑成一团！
+        // 玻璃内壁碰撞：每片雪花独立 maxR 壳层 + 防聚团壁面摩擦；斜拿手机时贴壁片刻后从上游半球补雪，永不空半边！
         const dx = nx - GLOBE_CENTER.x;
         const dy = ny - GLOBE_CENTER.y;
         const dz = nz - GLOBE_CENTER.z;
@@ -1063,11 +1099,28 @@
             v.x -= vn * ux * 1.05;
             v.y -= vn * uy * 1.05;
             v.z -= vn * uz * 1.05;
-            // 接触玻璃壁时施加柔和贴壁阻力，停在各自落点不打滑聚团
             v.x *= 0.28;
             v.y *= 0.28;
             v.z *= 0.28;
           }
+          const wallAlign = ux * gdx + uy * gdy + uz * gdz;
+          if (!isInvertedPhysics && wallAlign > 0.42) {
+            m.wallRestTime += safeDt;
+            if (m.wallRestTime > m.restLimit) {
+              const [rx, ry, rz] = randomPointOppositeGravity(gdx, gdy, gdz);
+              nx = rx; ny = ry; nz = rz;
+              v.set(
+                gdx * m.fallSpeed * 0.8 + (Math.random() - 0.5) * 0.012,
+                gdy * m.fallSpeed * 0.8 + (Math.random() - 0.5) * 0.008,
+                gdz * m.fallSpeed * 0.8 + (Math.random() - 0.5) * 0.012
+              );
+              m.wallRestTime = 0;
+            }
+          } else {
+            m.wallRestTime = 0;
+          }
+        } else {
+          m.wallRestTime = Math.max(0, m.wallRestTime - safeDt * 2.0);
         }
 
         arr[idx] = nx;
@@ -1732,6 +1785,7 @@
         showToast('✨ 雪球已倒置，雪花正在向下飘落，再点一次翻正下雪！', 3000);
       } else {
         physicsState.targetGravity.set(0, -1.0, 0);
+        physicsState.flipSurgeTimer = 3.6;
         btnFlip.textContent = '🔄 倒置雪球';
         // 翻正瞬间给一丝温柔微扩散与初速度，让雪花从球顶优雅分散飘满全屏
         for (let i = 0; i < SNOW_COUNT; i++) {
@@ -1816,6 +1870,7 @@
         showToast('✨ 检测到倒置！雪花正在向下飘落，翻正手机就会下雪~', 2600);
       } else if (ny < -0.35 && physicsState.wasUpsideDown) {
         physicsState.wasUpsideDown = false;
+        physicsState.flipSurgeTimer = 3.6;
         for (let i = 0; i < SNOW_COUNT; i++) {
           snowVel[i].x += (Math.random() - 0.5) * 0.065;
           snowVel[i].y -= 0.035 + Math.random() * 0.04;
