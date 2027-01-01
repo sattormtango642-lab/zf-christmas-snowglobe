@@ -1,0 +1,16 @@
+Z & F · 初雪与暖夜 · 积雪版
+
+Three.js r170 and addons. MIT. See THREE.txt.
+https://github.com/mrdoob/three.js/tree/r170
+The offline build redirects module imports to bundled data URLs.
+
+Draco decoder via Three.js. See DRACO.txt.
+https://github.com/google/draco
+https://github.com/mrdoob/three.js/tree/r170/examples/jsm/libs/draco
+
+Room lighting passes rendered from the project's Blender scene.
+The tabletop in that scene uses Wood Table 001, Poly Haven, CC0.
+https://polyhaven.com/a/wood_table_001
+
+The globe models and the character designs are from the original Z & F project.
+No blanket license for the project artwork is granted by the library notices.
